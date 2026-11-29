@@ -309,14 +309,20 @@ interface RevealedTrackDetails {
                         <div class="card-year-highlight">
                           {{ card.year }}
                         </div>
-                        <div class="card-text-group">
-                          <strong class="card-song-title" [title]="card.title">{{
-                            card.title
-                          }}</strong>
-                          <span class="card-song-artist" [title]="card.artist">{{
-                            card.artist
-                          }}</span>
-                        </div>
+                        @if (card.title || card.artist) {
+                          <div class="card-text-group">
+                            @if (card.title) {
+                              <strong class="card-song-title" [title]="card.title">{{
+                                card.title
+                              }}</strong>
+                            }
+                            @if (card.artist) {
+                              <span class="card-song-artist" [title]="card.artist">{{
+                                card.artist
+                              }}</span>
+                            }
+                          </div>
+                        }
                       </div>
                     </div>
 
@@ -605,7 +611,7 @@ interface RevealedTrackDetails {
             (click)="confirmCurrentRound()"
           >
             <span class="material-symbols-outlined">check_circle</span>
-            <span>Confirmar Ronda {{ viewingRound() }}</span>
+            <span>Confirmar Ronda {{ viewingRound() }} (Siguiente: {{ nextTurnPlayerName() }})</span>
           </button>
         }
 
@@ -725,9 +731,21 @@ interface RevealedTrackDetails {
             </div>
 
             <div class="dj-modal-body">
+              <!-- Banner Prominente del Jugador en Turno -->
+              <div class="dj-active-player-banner">
+                <div class="active-player-badge">
+                  <span class="material-symbols-outlined">person</span>
+                  <span>JUGADOR EN TURNO</span>
+                </div>
+                <h2 class="active-player-giant-name">{{ activeGuesserName() }}</h2>
+                <div class="active-player-tokens-pill">
+                  <span>🪙 {{ getAvailableTokens(effectiveActiveGuesserId()) }} fichas disponibles</span>
+                </div>
+              </div>
+
               <!-- Selector de Jugador Activo de este Turno -->
               <div class="dj-turn-selector">
-                <span class="turn-label">🎧 ¿Quién está jugando este turno?</span>
+                <span class="turn-label">🎧 ¿Quién está jugando este turno? (Toca para cambiar)</span>
                 <div class="turn-players-chips">
                   @for (p of match().players; track p.id) {
                     <button
@@ -1134,14 +1152,20 @@ interface RevealedTrackDetails {
                                   <div class="card-year-highlight">
                                     {{ card.year }}
                                   </div>
-                                  <div class="card-text-group">
-                                    <strong class="card-song-title" [title]="card.title">{{
-                                      card.title
-                                    }}</strong>
-                                    <span class="card-song-artist" [title]="card.artist">{{
-                                      card.artist
-                                    }}</span>
-                                  </div>
+                                  @if (card.title || card.artist) {
+                                    <div class="card-text-group">
+                                      @if (card.title) {
+                                        <strong class="card-song-title" [title]="card.title">{{
+                                          card.title
+                                        }}</strong>
+                                      }
+                                      @if (card.artist) {
+                                        <span class="card-song-artist" [title]="card.artist">{{
+                                          card.artist
+                                        }}</span>
+                                      }
+                                    </div>
+                                  }
                                 </div>
                               </div>
 
@@ -1430,7 +1454,7 @@ interface RevealedTrackDetails {
                               (click)="nextDigitalTurn()"
                             >
                               <span class="material-symbols-outlined">shuffle</span>
-                              <span>🎲 Confirmar Ronda y Siguiente Canción</span>
+                              <span>🎲 Confirmar Ronda y Siguiente Canción (Turno de: {{ nextTurnPlayerName() }})</span>
                             </button>
                           } @else {
                             <button
@@ -1439,7 +1463,7 @@ interface RevealedTrackDetails {
                               (click)="nextPhysicalTurn()"
                             >
                               <span class="material-symbols-outlined">skip_next</span>
-                              <span>Confirmar Ronda y Escanear Siguiente</span>
+                              <span>Confirmar Ronda y Escanear Siguiente (Turno de: {{ nextTurnPlayerName() }})</span>
                             </button>
                           }
                           <button type="button" class="btn-done-dj" (click)="closeDjModal()">
@@ -1857,7 +1881,7 @@ interface RevealedTrackDetails {
                   class="form-control-input"
                   [value]="editFormTitle()"
                   (input)="onTitleInput($event)"
-                  placeholder="Ej: Bohemian Rhapsody"
+                  placeholder="Ej: Bohemian Rhapsody (opcional)"
                 />
               </div>
 
@@ -1868,7 +1892,7 @@ interface RevealedTrackDetails {
                   class="form-control-input"
                   [value]="editFormArtist()"
                   (input)="onArtistInput($event)"
-                  placeholder="Ej: Queen"
+                  placeholder="Ej: Queen (opcional)"
                 />
               </div>
 
@@ -2683,6 +2707,16 @@ interface RevealedTrackDetails {
       :host-context([data-theme='light']) .card-year-highlight {
         color: #ec4899;
         text-shadow: none;
+      }
+
+      .card-content-wrap:not(:has(.card-text-group)) {
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .card-content-wrap:not(:has(.card-text-group)) .card-year-highlight {
+        font-size: 28px;
+        margin: auto 0;
       }
 
       .card-text-group {
@@ -3536,6 +3570,58 @@ interface RevealedTrackDetails {
         display: flex;
         flex-direction: column;
         gap: var(--space-md);
+      }
+
+      /* Banner Prominente del Jugador en Turno */
+      .dj-active-player-banner {
+        background: linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+        border: 2px solid rgba(236, 72, 153, 0.4);
+        border-radius: var(--radius-xl);
+        padding: var(--space-md);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 6px;
+        box-shadow: 0 4px 16px rgba(236, 72, 153, 0.15);
+      }
+
+      .active-player-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #ec4899;
+        background: rgba(236, 72, 153, 0.15);
+        padding: 2px 10px;
+        border-radius: var(--radius-full);
+      }
+
+      .active-player-badge .material-symbols-outlined {
+        font-size: 14px;
+      }
+
+      .active-player-giant-name {
+        font-size: 30px;
+        font-weight: 900;
+        line-height: 1.15;
+        margin: 2px 0;
+        color: var(--color-text-primary);
+        letter-spacing: -0.5px;
+        word-break: break-word;
+      }
+
+      .active-player-tokens-pill {
+        font-size: 12px;
+        font-weight: 800;
+        color: #f59e0b;
+        background: rgba(245, 158, 11, 0.15);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        padding: 3px 12px;
+        border-radius: var(--radius-full);
       }
 
       /* Selector de Turno en el DJ */
@@ -6025,7 +6111,7 @@ export class HitsterScorerComponent implements OnDestroy {
 
   // Configuración del juego
   targetCards = computed(() => this.match().config?.targetCards ?? 10);
-  startingTokens = computed(() => this.match().config?.startingTokens ?? 3);
+  startingTokens = computed(() => this.match().config?.startingTokens ?? 2);
   gameMode = computed(() => this.match().config?.gameMode ?? 'original');
   timerDefaultDuration = computed(() => this.match().config?.timerSeconds ?? 30);
 
@@ -6061,21 +6147,33 @@ export class HitsterScorerComponent implements OnDestroy {
   // Rondas disponibles para navegación
   roundNumbers = computed(() => {
     const current = this.currentMatchRound();
-    const count = Math.max(current, this.match().rounds.length + 1);
-    return Array.from({ length: count }, (_, i) => i + 1);
+    const maxRound = Math.max(
+      current,
+      this.match().rounds.length > 0 ? Math.max(...this.match().rounds.map((r) => r.roundNumber)) : 1
+    );
+    const hasRound0 = this.match().rounds.some((r) => r.roundNumber === 0);
+    const nums: number[] = [];
+    if (hasRound0) {
+      nums.push(0);
+    }
+    for (let i = 1; i <= maxRound; i++) {
+      nums.push(i);
+    }
+    return nums;
   });
 
   // DJ / Turno actual
   currentDjPlayer = computed(() => {
     const players = this.match().players;
     if (players.length === 0) return null;
-    const roundIdx = (this.viewingRound() - 1) % players.length;
+    const round = Math.max(1, this.viewingRound());
+    const roundIdx = (round - 1) % players.length;
     return players[roundIdx] || players[0];
   });
 
   // Estado del DJ Scanner y Modo Digital
   activeGuesserPlayerId = signal<string>('');
-  isDigitalMode = signal<boolean>(false);
+  isDigitalMode = signal<boolean>(true);
   digitalDeck = signal<'latino' | 'us' | 'es' | 'all'>('latino');
   usedCardIds = signal<string[]>([]);
   cameraError = signal<string>('');
@@ -6198,6 +6296,24 @@ export class HitsterScorerComponent implements OnDestroy {
     const id = this.effectiveActiveGuesserId();
     const p = this.match().players.find((pl) => pl.id === id);
     return p ? p.name : 'el jugador';
+  });
+
+  nextTurnPlayer = computed(() => {
+    const players = this.match().players;
+    if (!players || players.length === 0) return null;
+    const currentActiveId = this.effectiveActiveGuesserId();
+    const activeIdx = players.findIndex((p) => p.id === currentActiveId);
+    if (activeIdx !== -1) {
+      const nextIdx = (activeIdx + 1) % players.length;
+      return players[nextIdx];
+    }
+    const currentRound = Math.max(1, this.viewingRound());
+    const nextIdx = currentRound % players.length;
+    return players[nextIdx] || players[0];
+  });
+
+  nextTurnPlayerName = computed(() => {
+    return this.nextTurnPlayer()?.name || 'Siguiente Jugador';
   });
 
   rivalPlayers = computed(() => {
@@ -6386,6 +6502,8 @@ export class HitsterScorerComponent implements OnDestroy {
         // Sincronizar de forma reactiva la configuración de Modo Digital y Baraja/País de la partida
         if (m.config?.isDigitalMode !== undefined) {
           this.isDigitalMode.set(m.config.isDigitalMode);
+        } else {
+          this.isDigitalMode.set(true);
         }
         if (m.config?.isDigitalMode && m.config?.digitalDeckEdition) {
           const deck = m.config.digitalDeckEdition;
@@ -6690,8 +6808,8 @@ export class HitsterScorerComponent implements OnDestroy {
     if (!pid) return;
 
     const year = this.editFormYear();
-    const title = this.editFormTitle().trim() || 'Canción Hitster';
-    const artist = this.editFormArtist().trim() || 'Artista';
+    const title = this.editFormTitle().trim();
+    const artist = this.editFormArtist().trim();
 
     if (this.isNewCard()) {
       const newCard: HitsterTimelineCard = {
@@ -6942,6 +7060,7 @@ export class HitsterScorerComponent implements OnDestroy {
   }
 
   async nextDigitalTurn(): Promise<void> {
+    const nextPlayer = this.nextTurnPlayer();
     await this.confirmCurrentRound();
     this.turnResolutionChosen.set(false);
     this.placementOutcome.set(null);
@@ -6958,17 +7077,22 @@ export class HitsterScorerComponent implements OnDestroy {
       return;
     }
     this.resetDjTrackState();
-    const nextRound = this.viewingRound();
-    const players = currentMatch.players;
-    if (players && players.length > 0) {
-      const nextIdx = (nextRound - 1) % players.length;
-      const nextPlayer = players[nextIdx] || players[0];
+    if (nextPlayer) {
       this.activeGuesserPlayerId.set(nextPlayer.id);
+    } else {
+      const nextRound = this.viewingRound();
+      const players = currentMatch.players;
+      if (players && players.length > 0) {
+        const nextIdx = (nextRound - 1) % players.length;
+        const fallbackNext = players[nextIdx] || players[0];
+        this.activeGuesserPlayerId.set(fallbackNext.id);
+      }
     }
     await this.drawDigitalCard();
   }
 
   async nextPhysicalTurn(): Promise<void> {
+    const nextPlayer = this.nextTurnPlayer();
     await this.confirmCurrentRound();
     this.turnResolutionChosen.set(false);
     this.placementOutcome.set(null);
@@ -6985,12 +7109,16 @@ export class HitsterScorerComponent implements OnDestroy {
       return;
     }
     this.resetDjTrackState();
-    const nextRound = this.viewingRound();
-    const players = currentMatch.players;
-    if (players && players.length > 0) {
-      const nextIdx = (nextRound - 1) % players.length;
-      const nextPlayer = players[nextIdx] || players[0];
+    if (nextPlayer) {
       this.activeGuesserPlayerId.set(nextPlayer.id);
+    } else {
+      const nextRound = this.viewingRound();
+      const players = currentMatch.players;
+      if (players && players.length > 0) {
+        const nextIdx = (nextRound - 1) % players.length;
+        const fallbackNext = players[nextIdx] || players[0];
+        this.activeGuesserPlayerId.set(fallbackNext.id);
+      }
     }
     setTimeout(() => this.startCameraScanner(), 200);
   }

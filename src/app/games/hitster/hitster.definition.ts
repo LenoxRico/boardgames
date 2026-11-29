@@ -49,7 +49,7 @@ export const HITSTER_DEFINITION: GameDefinition<
       key: 'startingTokens',
       label: 'Fichas Hitster Iniciales',
       type: 'number',
-      defaultValue: 3,
+      defaultValue: 2,
       min: 0,
       max: 5,
       description: 'Número de fichas con las que inicia cada participante para desafiar, robar o pasar canciones.',
@@ -80,7 +80,7 @@ export const HITSTER_DEFINITION: GameDefinition<
       key: 'isDigitalMode',
       label: 'Modo Digital (Sin Cartas Físicas)',
       type: 'boolean',
-      defaultValue: false,
+      defaultValue: true,
       description: 'Permite sacar canciones aleatorias de la baraja digital en cada turno sin necesidad de escanear cartas físicas.',
     },
     {

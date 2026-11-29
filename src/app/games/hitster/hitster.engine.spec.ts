@@ -14,7 +14,7 @@ describe('HitsterEngine', () => {
   const engine = new HitsterEngine();
   const defaultConfig: HitsterConfig = {
     targetCards: 10,
-    startingTokens: 3,
+    startingTokens: 2,
     gameMode: 'original',
     timerSeconds: 30,
   };
@@ -190,12 +190,12 @@ describe('HitsterEngine', () => {
       const playerIds = ['p1', 'p2'];
       const rounds: Record<string, HitsterRoundInput>[] = [
         {
-          p1: { cardsWon: 1, tokensDelta: -1 }, // p1: 1 carta, 2 fichas
-          p2: { cardsWon: 2, tokensDelta: 1 },  // p2: 2 cartas, 4 fichas
+          p1: { cardsWon: 1, tokensDelta: -1 }, // p1: 1 carta, 1 ficha (2 - 1)
+          p2: { cardsWon: 2, tokensDelta: 1 },  // p2: 2 cartas, 3 fichas (2 + 1)
         },
         {
-          p1: { cardsWon: 2, tokensDelta: -3 }, // p1: 3 cartas, 0 fichas (2 - 3 => 0 min)
-          p2: { cardsWon: 1, tokensDelta: -1 }, // p2: 3 cartas, 3 fichas
+          p1: { cardsWon: 2, tokensDelta: -3 }, // p1: 3 cartas, 0 fichas (1 - 3 => 0 min)
+          p2: { cardsWon: 1, tokensDelta: -1 }, // p2: 3 cartas, 2 fichas (3 - 1)
         },
       ];
 
@@ -205,7 +205,7 @@ describe('HitsterEngine', () => {
       expect(state['p1'].totalTokens).toBe(0);
 
       expect(state['p2'].totalCards).toBe(3);
-      expect(state['p2'].totalTokens).toBe(3);
+      expect(state['p2'].totalTokens).toBe(2);
     });
   });
 

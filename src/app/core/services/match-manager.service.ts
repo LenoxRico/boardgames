@@ -64,15 +64,62 @@ export class MatchManagerService {
     const game = this.registry.getGame(gameId);
     if (!game) throw new Error(`Game ${gameId} not found`);
 
-    const players: Player[] = playerNames.map((name, idx) => ({
+    // Barajar aleatoriamente el orden de los jugadores al iniciar cualquier juego
+    const finalPlayerNames = [...playerNames];
+    for (let i = finalPlayerNames.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [finalPlayerNames[i], finalPlayerNames[j]] = [finalPlayerNames[j], finalPlayerNames[i]];
+    }
+
+    const players: Player[] = finalPlayerNames.map((name, idx) => ({
       id: `p_${Date.now()}_${idx + 1}`,
       name: name.trim() || `Jugador ${idx + 1}`,
     }));
 
     const initialScores: Record<string, number> = {};
-    players.forEach((p) => {
-      initialScores[p.id] = 0;
-    });
+    const rounds: RoundRecord[] = [];
+
+    if (gameId === 'hitster') {
+      // Ronda 0: Cada jugador inicia con una carta aleatoria en su timeline (solo el año)
+      const round0Data: Record<string, any> = {};
+      const round0Points: Record<string, number> = {};
+      const usedYears = new Set<number>();
+
+      players.forEach((p, idx) => {
+        let yr = 1965 + Math.floor(Math.random() * 55);
+        while (usedYears.has(yr)) {
+          yr = 1960 + Math.floor(Math.random() * 62);
+        }
+        usedYears.add(yr);
+
+        round0Data[p.id] = {
+          cardsWon: 1,
+          tokensDelta: 0,
+          wonCardsDetails: [
+            {
+              id: `r0_${p.id}_${Date.now()}_${idx}`,
+              title: '',
+              artist: '',
+              year: yr,
+            },
+          ],
+        };
+        round0Points[p.id] = 1;
+        initialScores[p.id] = 1;
+      });
+
+      rounds.push({
+        roundNumber: 0,
+        timestamp: Date.now(),
+        data: round0Data,
+        roundPoints: round0Points,
+        cumulativeScores: { ...initialScores },
+      });
+    } else {
+      players.forEach((p) => {
+        initialScores[p.id] = 0;
+      });
+    }
 
     const match: MatchRecord = {
       id: `match_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -84,7 +131,7 @@ export class MatchManagerService {
       players,
       config,
       currentRound: 1,
-      rounds: [],
+      rounds,
       currentDraftRoundData: {},
       cumulativeScores: initialScores,
     };
@@ -123,16 +170,17 @@ export class MatchManagerService {
     const game = this.registry.getGame(match.gameId);
     if (!game) return;
 
-    const roundIndex = match.rounds.length;
-    const roundNumber = roundIndex + 1;
+    const roundNumber =
+      match.rounds.length > 0 ? Math.max(...match.rounds.map((r) => r.roundNumber)) + 1 : 1;
 
     // Previous scores before this round
-    const prevScores = roundIndex > 0 ? match.rounds[roundIndex - 1].cumulativeScores : {};
+    const prevScores =
+      match.rounds.length > 0 ? { ...match.rounds[match.rounds.length - 1].cumulativeScores } : {};
     match.players.forEach((p) => {
       if (prevScores[p.id] === undefined) prevScores[p.id] = 0;
     });
 
-    const calculated = game.engine.calculateRound(roundIndex, roundData, prevScores, match.config);
+    const calculated = game.engine.calculateRound(roundNumber - 1, roundData, prevScores, match.config);
 
     const roundPoints: Record<string, number> = {};
     const cumulativeScores: Record<string, number> = {};

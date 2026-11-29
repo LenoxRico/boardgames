@@ -13,7 +13,7 @@ export interface HitsterMusicSettings {
 
 export interface HitsterConfig {
   targetCards: number; // Número de cartas en la línea de tiempo para ganar (10 por defecto)
-  startingTokens: number; // Fichas Hitster iniciales por jugador (3 por defecto)
+  startingTokens: number; // Fichas Hitster iniciales por jugador (2 por defecto)
   gameMode: HitsterGameMode; // 'original' | 'pro' | 'expert' | 'cooperative'
   timerSeconds: number; // Duración del temporizador de escucha en segundos (30 por defecto)
   preferredMusicProvider?: MusicProvider; // 'spotify' | 'itunes'
@@ -781,7 +781,7 @@ export class HitsterEngine
   ): Record<string, HitsterRoundResult> {
     const results: Record<string, HitsterRoundResult> = {};
     const target = config?.targetCards ?? 10;
-    const startTokens = config?.startingTokens ?? 3;
+    const startTokens = config?.startingTokens ?? 2;
 
     for (const [playerId, input] of Object.entries(inputs)) {
       const prevCards = Math.max(0, previousScores[playerId] ?? 0);
@@ -824,7 +824,7 @@ export class HitsterEngine
   ): Record<string, { totalCards: number; totalTokens: number; isWinner: boolean }> {
     const state: Record<string, { totalCards: number; totalTokens: number; isWinner: boolean }> =
       {};
-    const startTokens = config?.startingTokens ?? 3;
+    const startTokens = config?.startingTokens ?? 2;
     const target = config?.targetCards ?? 10;
 
     for (const pid of playerIds) {

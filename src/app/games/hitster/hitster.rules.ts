@@ -32,7 +32,7 @@ export const HITSTER_RULES: GameRules = {
           title: 'Fichas Hitster',
           icon: 'monetization_on',
           content:
-            'Todos comienzan con 3 fichas Hitster:\n• 1 Ficha para Desafiar / Robar: Colócala donde crees que va la canción de un rival antes de revelarla. Si aciertas, ¡te quedas la carta!\n• 1 Ficha para Pasar: Cambia una canción si no tienes idea.\n• 3 Fichas para Comprar: Añade una carta directamente a tu línea de tiempo.\n• Gana 1 Ficha: Acierta el Nombre del Artista y el Título exacto.',
+            'Todos comienzan con 2 fichas Hitster:\n• 1 Ficha para Desafiar / Robar: Colócala donde crees que va la canción de un rival antes de revelarla. Si aciertas, ¡te quedas la carta!\n• 1 Ficha para Pasar: Cambia una canción si no tienes idea.\n• 3 Fichas para Comprar: Añade una carta directamente a tu línea de tiempo.\n• Gana 1 Ficha: Acierta el Nombre del Artista y el Título exacto.',
         },
         {
           id: 'game-modes',
@@ -48,7 +48,7 @@ export const HITSTER_RULES: GameRules = {
           title: '1. Preparación y Componentes',
           icon: 'layers',
           content:
-            'Coloca el mazo de cartas de Hitster boca abajo sobre la mesa. Cada jugador recibe 1 carta inicial colocada boca arriba (con el año y datos visibles) como punto de partida de su línea de tiempo cronológica, además de 3 fichas Hitster iniciales.',
+            'Coloca el mazo de cartas de Hitster boca abajo sobre la mesa. Cada jugador recibe 1 carta inicial colocada boca arriba (con el año y datos visibles) como punto de partida de su línea de tiempo cronológica, además de 2 fichas Hitster iniciales.',
         },
         {
           id: 'full-flow',
@@ -101,7 +101,7 @@ export const HITSTER_RULES: GameRules = {
           title: 'Hitster Tokens',
           icon: 'monetization_on',
           content:
-            'Each player starts with 3 Hitster tokens:\n• 1 Token to Challenge / Steal: place it where you think the card belongs. If you are right, you steal the card!\n• 1 Token to Skip: discard a song you do not recognize.\n• 3 Tokens to Buy: claim a card directly for your timeline.\n• Earn 1 Token: correctly name both the Artist and Title before revealing.',
+            'Each player starts with 2 Hitster tokens:\n• 1 Token to Challenge / Steal: place it where you think the card belongs. If you are right, you steal the card!\n• 1 Token to Skip: discard a song you do not recognize.\n• 3 Tokens to Buy: claim a card directly for your timeline.\n• Earn 1 Token: correctly name both the Artist and Title before revealing.',
         },
         {
           id: 'game-modes-en',
@@ -117,7 +117,7 @@ export const HITSTER_RULES: GameRules = {
           title: '1. Setup & Components',
           icon: 'layers',
           content:
-            'Place the Hitster card deck face down in the center of the table. Each player receives 1 starter card face up (with year visible) as their timeline anchor, plus 3 Hitster tokens.',
+            'Place the Hitster card deck face down in the center of the table. Each player receives 1 starter card face up (with year visible) as their timeline anchor, plus 2 Hitster tokens.',
         },
         {
           id: 'full-flow-en',
