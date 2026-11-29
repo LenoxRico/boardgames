@@ -5369,24 +5369,29 @@ interface RevealedTrackDetails {
 
       .revealed-footer-actions {
         display: flex;
+        flex-direction: column;
         gap: var(--space-xs);
+        width: 100%;
       }
 
       .btn-next-digital-track {
-        flex: 1;
-        min-height: 44px;
+        width: 100%;
+        min-height: 48px;
+        padding: 10px 16px;
         border-radius: var(--radius-md);
         background: linear-gradient(135deg, #10b981 0%, #06b6d4 100%);
         border: none;
         color: #ffffff;
+        font-size: 14px;
         font-weight: 800;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 8px;
         cursor: pointer;
         box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
         transition: all 0.2s ease;
+        text-align: center;
       }
 
       .btn-next-digital-track:hover {
@@ -5395,29 +5400,42 @@ interface RevealedTrackDetails {
       }
 
       .btn-next-track {
-        flex: 1;
-        min-height: 44px;
+        width: 100%;
+        min-height: 48px;
+        padding: 10px 16px;
         border-radius: var(--radius-md);
         background: #ec4899;
         border: none;
         color: #ffffff;
+        font-size: 14px;
         font-weight: 800;
         display: flex;
         align-items: center;
         justify-content: center;
-        gap: 6px;
+        gap: 8px;
         cursor: pointer;
+        transition: all 0.2s ease;
+        text-align: center;
       }
 
       .btn-done-dj {
-        min-width: 120px;
-        min-height: 44px;
+        width: 100%;
+        min-height: 42px;
         border-radius: var(--radius-md);
         background: var(--color-surface);
         border: 1px solid var(--color-border-default);
         color: var(--color-text-primary);
+        font-size: 13px;
         font-weight: 700;
         cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.2s ease;
+      }
+
+      .btn-done-dj:hover {
+        background: var(--color-surface-container);
       }
 
       /* MODAL DE CONFIGURACIÓN DE MÚSICA */

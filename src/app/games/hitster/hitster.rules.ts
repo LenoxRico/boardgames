@@ -48,7 +48,7 @@ export const HITSTER_RULES: GameRules = {
           title: '1. Preparación y Componentes',
           icon: 'layers',
           content:
-            'Coloca el mazo de cartas de Hitster boca abajo sobre la mesa. Cada jugador recibe 1 carta inicial colocada boca arriba (con el año y datos visibles) como punto de partida de su línea de tiempo cronológica, además de 2 fichas Hitster iniciales.',
+            'Coloca el mazo de cartas de Hitster boca abajo sobre la mesa. Cada jugador recibe 1 carta inicial colocada boca arriba (con el año y datos visibles) como punto de partida de su línea de tiempo cronológica, además de 2 fichas Hitster iniciales. El jugador cuya carta inicial tenga el año más bajo (la canción más antigua) empieza como primer jugador; el resto de jugadores continúa en orden aleatorio.',
         },
         {
           id: 'full-flow',
@@ -117,7 +117,7 @@ export const HITSTER_RULES: GameRules = {
           title: '1. Setup & Components',
           icon: 'layers',
           content:
-            'Place the Hitster card deck face down in the center of the table. Each player receives 1 starter card face up (with year visible) as their timeline anchor, plus 2 Hitster tokens.',
+            'Place the Hitster card deck face down in the center of the table. Each player receives 1 starter card face up (with year visible) as their timeline anchor, plus 2 Hitster tokens. The player whose starter card has the lowest release year (oldest song) starts as the first player; remaining players follow in random order.',
         },
         {
           id: 'full-flow-en',

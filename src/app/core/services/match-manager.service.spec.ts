@@ -22,8 +22,8 @@ describe('MatchManagerService - Hitster Match Lifecycle', () => {
     registry.register(PELUSAS_DEFINITION);
   });
 
-  it('inicia partida de Hitster con orden aleatorio y Ronda 0 (1 carta aleatoria solo con año)', async () => {
-    const playerNames = ['Player 1', 'Player 2', 'Player 3'];
+  it('inicia partida de Hitster con el jugador del año más bajo como primer jugador y Ronda 0', async () => {
+    const playerNames = ['Player 1', 'Player 2', 'Player 3', 'Player 4'];
     const config = {
       targetCards: 10,
       startingTokens: 2,
@@ -35,8 +35,8 @@ describe('MatchManagerService - Hitster Match Lifecycle', () => {
     const match = await service.startNewMatch('hitster', playerNames, config);
 
     expect(match).toBeDefined();
-    expect(match.players.length).toBe(3);
-    // Verifica que todos los nombres estén presentes (independiente del orden barajado)
+    expect(match.players.length).toBe(4);
+    // Verifica que todos los nombres estén presentes
     const resultingNames = match.players.map((p) => p.name);
     expect(resultingNames.sort()).toEqual([...playerNames].sort());
 
@@ -48,8 +48,11 @@ describe('MatchManagerService - Hitster Match Lifecycle', () => {
     // Ronda actual para jugar debe ser la Ronda 1
     expect(match.currentRound).toBe(1);
 
-    // Cada jugador debe tener 1 carta y puntaje inicial de 1
-    match.players.forEach((p) => {
+    // El primer jugador (match.players[0]) DEBE tener el año más bajo de toda la partida
+    const firstPlayerId = match.players[0].id;
+    const firstPlayerYear = round0.data[firstPlayerId].wonCardsDetails[0].year;
+
+    match.players.forEach((p, idx) => {
       expect(match.cumulativeScores[p.id]).toBe(1);
       expect(round0.roundPoints[p.id]).toBe(1);
 
@@ -64,7 +67,15 @@ describe('MatchManagerService - Hitster Match Lifecycle', () => {
       expect(card.artist).toBe('');
       expect(card.year).toBeGreaterThanOrEqual(1960);
       expect(card.year).toBeLessThanOrEqual(2025);
+
+      if (idx > 0) {
+        // Ningún otro jugador debe tener un año menor que el primer jugador
+        expect(card.year).toBeGreaterThanOrEqual(firstPlayerYear);
+      }
     });
+
+    // dealerPlayerId inicial debe coincidir con el primer jugador
+    expect(match.dealerPlayerId).toBe(firstPlayerId);
   });
 
   it('asigna correctamente roundNumber = 1 a la primera ronda confirmada tras la Ronda 0', async () => {

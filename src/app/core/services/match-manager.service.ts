@@ -71,7 +71,7 @@ export class MatchManagerService {
       [finalPlayerNames[i], finalPlayerNames[j]] = [finalPlayerNames[j], finalPlayerNames[i]];
     }
 
-    const players: Player[] = finalPlayerNames.map((name, idx) => ({
+    let players: Player[] = finalPlayerNames.map((name, idx) => ({
       id: `p_${Date.now()}_${idx + 1}`,
       name: name.trim() || `Jugador ${idx + 1}`,
     }));
@@ -107,6 +107,29 @@ export class MatchManagerService {
         round0Points[p.id] = 1;
         initialScores[p.id] = 1;
       });
+
+      // En Hitster, el primer jugador es quien tenga la carta inicial con el año más bajo (más antigua);
+      // el resto de jugadores debe mantener un orden aleatorio.
+      let lowestYearPlayerId = players[0]?.id;
+      let lowestYear = Infinity;
+
+      for (const p of players) {
+        const yr = round0Data[p.id]?.wonCardsDetails?.[0]?.year;
+        if (yr !== undefined && yr < lowestYear) {
+          lowestYear = yr;
+          lowestYearPlayerId = p.id;
+        }
+      }
+
+      const firstPlayer = players.find((p) => p.id === lowestYearPlayerId)!;
+      const otherPlayers = players.filter((p) => p.id !== lowestYearPlayerId);
+
+      for (let i = otherPlayers.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [otherPlayers[i], otherPlayers[j]] = [otherPlayers[j], otherPlayers[i]];
+      }
+
+      players = [firstPlayer, ...otherPlayers];
 
       rounds.push({
         roundNumber: 0,
