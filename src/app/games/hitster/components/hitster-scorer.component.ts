@@ -31,6 +31,7 @@ import {
   SpotifyTier,
   HITSTER_CORE_CARDS,
   drawRandomCardFromDeck,
+  getValidSlotsForYear,
 } from '../hitster.engine';
 import { HITSTER_RULES } from '../hitster.rules';
 
@@ -1093,8 +1094,8 @@ interface RevealedTrackDetails {
                       }
                     }
 
-                    <!-- Línea de Tiempo del Jugador en Turno en Modo Digital (Arriba de Información Oculta) -->
-                    @if (isDigitalMode() && effectiveActiveGuesserId()) {
+                    <!-- Línea de Tiempo del Jugador en Turno (Arriba de Información Oculta) -->
+                    @if (effectiveActiveGuesserId()) {
                       <div class="dj-modal-timeline-box">
                         <div class="dj-timeline-meta-row">
                           <div class="dj-timeline-title-left">
@@ -1120,13 +1121,109 @@ interface RevealedTrackDetails {
                           </div>
                         </div>
 
-                        <!-- Carrusel / Riel Horizontal de Cartas de Hitster -->
+                        <!-- Carrusel / Riel Horizontal de Cartas de Hitster con Ranuras de Colocación y Desafío -->
                         <div class="timeline-cards-track dj-timeline-cards-track">
                           @let pCards = getTimelineCardsForPlayer(effectiveActiveGuesserId());
                           @let pSlots = getRemainingSlotsForPlayer(effectiveActiveGuesserId());
 
                           <div class="timeline-cards-scroll">
+                            @if (pCards.length === 0) {
+                              <!-- Ranura 0 inicial si no hay cartas aún -->
+                              <div
+                                class="timeline-slot-interstice"
+                                [class.slot-active-chosen]="activeGuesserSlot() === 0"
+                                [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0)"
+                              >
+                                <button
+                                  type="button"
+                                  class="btn-slot-place-song"
+                                  [class.active-placement]="activeGuesserSlot() === 0"
+                                  [disabled]="isRevealed()"
+                                  (click)="selectSlotForActiveGuesser(0)"
+                                  [title]="getSlotRangeDescription(0, pCards)"
+                                >
+                                  <span class="material-symbols-outlined">
+                                    {{ activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add' }}
+                                  </span>
+                                  <span class="slot-btn-label">
+                                    {{ activeGuesserSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
+                                  </span>
+                                </button>
+                                @if (isRevealed()) {
+                                  @if (isSlotCorrect(0)) {
+                                    <span class="slot-result-badge correct-badge">✓ Correcto</span>
+                                  } @else if (activeGuesserSlot() === 0) {
+                                    <span class="slot-result-badge fail-badge">✗ Falló</span>
+                                  }
+                                }
+                              </div>
+                            }
+
                             @for (card of pCards; track card.id; let cIdx = $index) {
+                              <!-- RANURA 0: Antes de la primera carta -->
+                              @if (cIdx === 0) {
+                                <div
+                                  class="timeline-slot-interstice"
+                                  [class.slot-active-chosen]="activeGuesserSlot() === 0"
+                                  [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0)"
+                                >
+                                  <!-- Botón 1: Colocar Canción (Jugador en Turno) -->
+                                  <button
+                                    type="button"
+                                    class="btn-slot-place-song"
+                                    [class.active-placement]="activeGuesserSlot() === 0"
+                                    [disabled]="isRevealed()"
+                                    (click)="selectSlotForActiveGuesser(0)"
+                                    [title]="getSlotRangeDescription(0, pCards)"
+                                  >
+                                    <span class="material-symbols-outlined">
+                                      {{ activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add' }}
+                                    </span>
+                                    <span class="slot-btn-label">
+                                      {{ activeGuesserSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
+                                    </span>
+                                  </button>
+
+                                  <!-- Botón 2: Desafío Hitster (Rivales) -->
+                                  @if (slotChallenges()[0]; as chId0) {
+                                    <button
+                                      type="button"
+                                      class="btn-slot-challenged"
+                                      [disabled]="isRevealed()"
+                                      (click)="removeChallengeFromSlot(0)"
+                                      [title]="'Desafío de ' + getPlayerName(chId0) + ' (Toca para retirar)'"
+                                    >
+                                      <span class="challenger-coin">🪙</span>
+                                      <span class="challenger-name">{{ getPlayerName(chId0) }}</span>
+                                      @if (!isRevealed()) {
+                                        <span class="material-symbols-outlined remove-icon">close</span>
+                                      }
+                                    </button>
+                                  } @else {
+                                    <button
+                                      type="button"
+                                      class="btn-slot-challenge"
+                                      [disabled]="isChallengeDisabledForSlot(0)"
+                                      (click)="openChallengeModalForSlot(0)"
+                                      [title]="getChallengeTooltip(0)"
+                                    >
+                                      <span class="material-symbols-outlined">crisis_alert</span>
+                                      <span class="slot-btn-label">🪙 Desafiar</span>
+                                    </button>
+                                  }
+
+                                  <!-- Badge de resultado tras revelar -->
+                                  @if (isRevealed()) {
+                                    @if (isSlotCorrect(0)) {
+                                      <span class="slot-result-badge correct-badge">✓ Correcto</span>
+                                    } @else if (activeGuesserSlot() === 0) {
+                                      <span class="slot-result-badge fail-badge">✗ Falló</span>
+                                    }
+                                  }
+                                </div>
+                              }
+
+                              <!-- Carta revelada de la línea de tiempo -->
                               <div
                                 class="hitster-card-item"
                                 (click)="openEditCardModal(effectiveActiveGuesserId(), card)"
@@ -1169,13 +1266,66 @@ interface RevealedTrackDetails {
                                 </div>
                               </div>
 
-                              @if (cIdx < pCards.length - 1 || pSlots.length > 0) {
-                                <div class="timeline-chrono-separator">
-                                  <span class="separator-dash"></span>
-                                  <span class="separator-arrow">➔</span>
-                                  <span class="separator-dash"></span>
-                                </div>
-                              }
+                              <!-- RANURA cIdx + 1: Entre cartas o después de la última carta -->
+                              <div
+                                class="timeline-slot-interstice"
+                                [class.slot-active-chosen]="activeGuesserSlot() === cIdx + 1"
+                                [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(cIdx + 1)"
+                              >
+                                <!-- Botón 1: Colocar Canción (Jugador en Turno) -->
+                                <button
+                                  type="button"
+                                  class="btn-slot-place-song"
+                                  [class.active-placement]="activeGuesserSlot() === cIdx + 1"
+                                  [disabled]="isRevealed()"
+                                  (click)="selectSlotForActiveGuesser(cIdx + 1)"
+                                  [title]="getSlotRangeDescription(cIdx + 1, pCards)"
+                                >
+                                  <span class="material-symbols-outlined">
+                                    {{ activeGuesserSlot() === cIdx + 1 ? 'check_circle' : 'playlist_add' }}
+                                  </span>
+                                  <span class="slot-btn-label">
+                                    {{ activeGuesserSlot() === cIdx + 1 ? '✓ Mi Posición' : 'Colocar' }}
+                                  </span>
+                                </button>
+
+                                <!-- Botón 2: Desafío Hitster (Rivales) -->
+                                @if (slotChallenges()[cIdx + 1]; as chIdNext) {
+                                  <button
+                                    type="button"
+                                    class="btn-slot-challenged"
+                                    [disabled]="isRevealed()"
+                                    (click)="removeChallengeFromSlot(cIdx + 1)"
+                                    [title]="'Desafío de ' + getPlayerName(chIdNext) + ' (Toca para retirar)'"
+                                  >
+                                    <span class="challenger-coin">🪙</span>
+                                    <span class="challenger-name">{{ getPlayerName(chIdNext) }}</span>
+                                    @if (!isRevealed()) {
+                                      <span class="material-symbols-outlined remove-icon">close</span>
+                                    }
+                                  </button>
+                                } @else {
+                                  <button
+                                    type="button"
+                                    class="btn-slot-challenge"
+                                    [disabled]="isChallengeDisabledForSlot(cIdx + 1)"
+                                    (click)="openChallengeModalForSlot(cIdx + 1)"
+                                    [title]="getChallengeTooltip(cIdx + 1)"
+                                  >
+                                    <span class="material-symbols-outlined">crisis_alert</span>
+                                    <span class="slot-btn-label">🪙 Desafiar</span>
+                                  </button>
+                                }
+
+                                <!-- Badge de resultado tras revelar -->
+                                @if (isRevealed()) {
+                                  @if (isSlotCorrect(cIdx + 1)) {
+                                    <span class="slot-result-badge correct-badge">✓ Correcto</span>
+                                  } @else if (activeGuesserSlot() === cIdx + 1) {
+                                    <span class="slot-result-badge fail-badge">✗ Falló</span>
+                                  }
+                                }
+                              </div>
                             }
 
                             <!-- Ranuras pendientes para completar la meta de cartas -->
@@ -1211,18 +1361,26 @@ interface RevealedTrackDetails {
                         </div>
                         <h4 class="spoiler-title">Información Oculta</h4>
                         <p class="spoiler-desc">
-                          El jugador activo <strong>{{ activeGuesserName() }}</strong> debe colocar
-                          la carta en su línea de tiempo. Los rivales pueden desafiar con sus fichas
-                          Hitster antes de pulsar revelar.
+                          El jugador activo <strong>{{ activeGuesserName() }}</strong> debe seleccionar
+                          con el botón <strong>Colocar</strong> la posición donde encaja la canción en su línea de tiempo.
+                          Los rivales pueden desafiar con <strong>🪙 Desafiar</strong> en las demás posiciones antes de revelar.
                         </p>
+
+                        @if (activeGuesserSlot() === null) {
+                          <div class="slot-pending-alert">
+                            <span class="material-symbols-outlined">touch_app</span>
+                            <span>Selecciona una posición en el timeline arriba para colocar la canción</span>
+                          </div>
+                        }
 
                         <button
                           type="button"
                           class="btn-reveal-hero"
+                          [disabled]="activeGuesserSlot() === null"
                           (click)="revealTrackDetails()"
                         >
                           <span class="material-symbols-outlined">visibility</span>
-                          <span>Revelar Canción y Año</span>
+                          <span>{{ activeGuesserSlot() === null ? 'Elige posición en el timeline para Revelar' : 'Revelar Canción y Año' }}</span>
                         </button>
                       </div>
                     } @else {
@@ -1273,6 +1431,56 @@ interface RevealedTrackDetails {
                             </a>
                           }
                         </div>
+
+                        <!-- Banner Hero de Resolución Automática de Colocación y Desafíos -->
+                        @if (isRevealed() && turnEvaluationSummary(); as summary) {
+                          <div
+                            class="turn-resolution-hero-banner"
+                            [class.hero-success]="summary.activeWon"
+                            [class.hero-fail]="!summary.activeWon"
+                          >
+                            <div class="hero-status-row">
+                              <span class="material-symbols-outlined hero-status-icon">
+                                {{ summary.activeWon ? 'verified' : 'cancel' }}
+                              </span>
+                              <div class="hero-status-texts">
+                                <h4>
+                                  {{ summary.activeWon ? '¡Colocación Correcta!' : 'Colocación Incorrecta' }}
+                                </h4>
+                                <p>
+                                  La canción es del año <strong>{{ summary.actualYear }}</strong>.
+                                  @if (summary.activeWon) {
+                                    <strong>{{ activeGuesserName() }}</strong> acertó la posición en su línea de tiempo (+1 Carta).
+                                  } @else {
+                                    <strong>{{ activeGuesserName() }}</strong> no acertó la posición en su línea de tiempo.
+                                  }
+                                </p>
+                              </div>
+                            </div>
+
+                            @if (summary.winningRivalId || summary.losingRivalIds.length > 0) {
+                              <div class="hero-challenges-summary">
+                                @if (summary.winningRivalId; as winRivalId) {
+                                  <div class="challenge-win-alert">
+                                    <span class="material-symbols-outlined">military_tech</span>
+                                    <span>
+                                      <strong>¡{{ getPlayerName(winRivalId) }}</strong> acertó su desafío: se roba la carta para su línea de tiempo (+1 Carta, gasta 1 ficha 🪙).
+                                    </span>
+                                  </div>
+                                }
+                                @if (summary.losingRivalIds.length > 0) {
+                                  <div class="challenge-lose-alert">
+                                    <span class="material-symbols-outlined">trending_down</span>
+                                    <span>
+                                      Desafíos fallidos (pierden 1 ficha 🪙):
+                                      <strong>{{ getLosingRivalsText(summary.losingRivalIds) }}</strong>.
+                                    </span>
+                                  </div>
+                                }
+                              </div>
+                            }
+                          </div>
+                        }
 
                         <!-- Panel de Resolución Rápida del Turno -->
                         <div class="smart-resolution-panel">
@@ -1939,6 +2147,72 @@ interface RevealedTrackDetails {
                   <span>Guardar</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      }
+
+      <!-- MODAL: Selección de Rival para Desafío en Ranura -->
+      @if (challengeModalSlot() !== null) {
+        @let slotIdx = challengeModalSlot()!;
+        <div class="modal-overlay" (click)="closeChallengeModal()">
+          <div class="challenge-select-dialog" (click)="$event.stopPropagation()">
+            <div class="challenge-modal-header">
+              <div class="challenge-header-title-group">
+                <span class="material-symbols-outlined challenge-header-icon">crisis_alert</span>
+                <div>
+                  <h4>¿Quién desafía en esta posición?</h4>
+                  <p class="challenge-slot-desc">
+                    {{ getSlotRangeDescription(slotIdx, getTimelineCardsForPlayer(effectiveActiveGuesserId())) }}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-close-modal"
+                (click)="closeChallengeModal()"
+                aria-label="Cerrar modal"
+              >
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            <div class="challenge-rivals-list">
+              @for (rival of rivalPlayers(); track rival.id) {
+                @let tokens = getAvailableTokens(rival.id);
+                @let alreadyChallenged = isRivalAlreadyChallenging(rival.id);
+                @let canChallenge = tokens > 0 && !alreadyChallenged;
+
+                <button
+                  type="button"
+                  class="rival-challenge-select-item"
+                  [disabled]="!canChallenge"
+                  (click)="assignChallengeToRival(slotIdx, rival.id)"
+                >
+                  <div class="rival-select-meta">
+                    <span class="rival-select-name">{{ rival.name }}</span>
+                    <span class="rival-select-tokens" [class.no-tokens]="tokens <= 0">
+                      🪙 {{ tokens }} {{ tokens === 1 ? 'ficha disponible' : 'fichas disponibles' }}
+                    </span>
+                  </div>
+
+                  <div class="rival-select-action">
+                    @if (alreadyChallenged) {
+                      <span class="rival-status-badge badge-warning">Ya desafió</span>
+                    } @else if (tokens <= 0) {
+                      <span class="rival-status-badge badge-disabled">Sin fichas</span>
+                    } @else {
+                      <span class="btn-select-rival-pill">Desafiar aquí ➔</span>
+                    }
+                  </div>
+                </button>
+              }
+            </div>
+
+            <div class="challenge-modal-footer">
+              <button type="button" class="btn-modal-cancel" (click)="closeChallengeModal()">
+                Cancelar
+              </button>
             </div>
           </div>
         </div>
@@ -4724,6 +4998,396 @@ interface RevealedTrackDetails {
         padding-bottom: 6px;
       }
 
+      /* Ranuras interactivas de inserción y desafío */
+      .timeline-slot-interstice {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-width: 90px;
+        max-width: 96px;
+        min-height: 130px;
+        padding: 6px 4px;
+        border-radius: var(--radius-md);
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px dashed rgba(255, 255, 255, 0.15);
+        transition: all 0.2s ease;
+        flex-shrink: 0;
+        box-sizing: border-box;
+      }
+
+      :host-context([data-theme='light']) .timeline-slot-interstice {
+        background: rgba(0, 0, 0, 0.02);
+        border-color: rgba(0, 0, 0, 0.12);
+      }
+
+      .timeline-slot-interstice.slot-active-chosen {
+        background: rgba(6, 182, 212, 0.12);
+        border: 2px solid #06b6d4;
+        box-shadow: 0 0 12px rgba(6, 182, 212, 0.35);
+      }
+
+      .timeline-slot-interstice.slot-revealed-correct {
+        background: rgba(16, 185, 129, 0.15);
+        border: 2px solid #10b981;
+        box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
+      }
+
+      /* Botón Colocar Canción (Jugador Activo) */
+      .btn-slot-place-song {
+        width: 100%;
+        min-height: 42px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--color-border-subtle);
+        background: var(--color-surface);
+        color: var(--color-text-primary);
+        font-size: 11px;
+        font-weight: 700;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        padding: 4px 2px;
+      }
+
+      .btn-slot-place-song .material-symbols-outlined {
+        font-size: 18px;
+        color: #06b6d4;
+      }
+
+      .btn-slot-place-song:hover:not(:disabled) {
+        border-color: #06b6d4;
+        transform: translateY(-1px);
+      }
+
+      .btn-slot-place-song.active-placement {
+        background: #06b6d4;
+        border-color: #06b6d4;
+        color: #ffffff;
+        box-shadow: 0 2px 8px rgba(6, 182, 212, 0.4);
+        font-weight: 800;
+      }
+
+      .btn-slot-place-song.active-placement .material-symbols-outlined {
+        color: #ffffff;
+      }
+
+      /* Botón Desafiar (Rivales) */
+      .btn-slot-challenge {
+        width: 100%;
+        min-height: 36px;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(245, 158, 11, 0.35);
+        background: rgba(245, 158, 11, 0.12);
+        color: #f59e0b;
+        font-size: 10px;
+        font-weight: 800;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        padding: 4px 2px;
+      }
+
+      .btn-slot-challenge .material-symbols-outlined {
+        font-size: 16px;
+      }
+
+      .btn-slot-challenge:hover:not(:disabled) {
+        background: rgba(245, 158, 11, 0.25);
+        border-color: #f59e0b;
+        transform: translateY(-1px);
+      }
+
+      .btn-slot-challenge:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+        border-color: transparent;
+        background: transparent;
+        color: var(--color-text-secondary);
+      }
+
+      .btn-slot-challenged {
+        width: 100%;
+        min-height: 36px;
+        border-radius: var(--radius-sm);
+        border: 1px solid #f59e0b;
+        background: #f59e0b;
+        color: #000000;
+        font-size: 10px;
+        font-weight: 800;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        cursor: pointer;
+        padding: 2px 4px;
+        box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
+      }
+
+      .btn-slot-challenged .remove-icon {
+        font-size: 12px;
+        opacity: 0.7;
+      }
+
+      .challenger-name {
+        max-width: 52px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      /* Badges de resultado tras revelar */
+      .slot-result-badge {
+        font-size: 9px;
+        font-weight: 800;
+        padding: 2px 4px;
+        border-radius: var(--radius-sm);
+        text-align: center;
+        width: 100%;
+      }
+
+      .slot-result-badge.correct-badge {
+        background: #10b981;
+        color: #ffffff;
+      }
+
+      .slot-result-badge.fail-badge {
+        background: #ef4444;
+        color: #ffffff;
+      }
+
+      /* Aviso de colocación pendiente */
+      .slot-pending-alert {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #06b6d4;
+        background: rgba(6, 182, 212, 0.12);
+        padding: 6px 12px;
+        border-radius: var(--radius-full);
+        margin: 4px 0;
+      }
+
+      .slot-pending-alert .material-symbols-outlined {
+        font-size: 16px;
+      }
+
+      /* Hero Banner de Resolución Automática */
+      .turn-resolution-hero-banner {
+        border-radius: var(--radius-lg);
+        padding: var(--space-md);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-xs);
+        margin-bottom: var(--space-sm);
+      }
+
+      .turn-resolution-hero-banner.hero-success {
+        background: rgba(16, 185, 129, 0.12);
+        border: 1px solid rgba(16, 185, 129, 0.4);
+      }
+
+      .turn-resolution-hero-banner.hero-fail {
+        background: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.35);
+      }
+
+      .hero-status-row {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+      }
+
+      .hero-status-icon {
+        font-size: 32px;
+      }
+
+      .hero-success .hero-status-icon {
+        color: #10b981;
+      }
+
+      .hero-fail .hero-status-icon {
+        color: #ef4444;
+      }
+
+      .hero-status-texts h4 {
+        margin: 0;
+        font-size: 15px;
+        font-weight: 800;
+        color: var(--color-text-primary);
+      }
+
+      .hero-status-texts p {
+        margin: 2px 0 0 0;
+        font-size: 12px;
+        color: var(--color-text-secondary);
+      }
+
+      .hero-challenges-summary {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        margin-top: 4px;
+        padding-top: 6px;
+        border-top: 1px dashed rgba(255, 255, 255, 0.1);
+      }
+
+      .challenge-win-alert {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #10b981;
+      }
+
+      .challenge-lose-alert {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        color: #f59e0b;
+      }
+
+      /* Modal de Selección de Desafío */
+      .challenge-select-dialog {
+        background: var(--color-surface-container);
+        border: 1px solid rgba(245, 158, 11, 0.4);
+        border-radius: var(--radius-xl);
+        max-width: 480px;
+        width: 100%;
+        padding: var(--space-md);
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-md);
+        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+      }
+
+      .challenge-modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        gap: var(--space-sm);
+      }
+
+      .challenge-header-title-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .challenge-header-icon {
+        font-size: 28px;
+        color: #f59e0b;
+      }
+
+      .challenge-header-title-group h4 {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+        color: var(--color-text-primary);
+      }
+
+      .challenge-slot-desc {
+        margin: 2px 0 0 0;
+        font-size: 12px;
+        color: #f59e0b;
+        font-weight: 700;
+      }
+
+      .challenge-rivals-list {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .rival-challenge-select-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 10px 14px;
+        border-radius: var(--radius-md);
+        background: var(--color-surface);
+        border: 1px solid var(--color-border-default);
+        cursor: pointer;
+        transition: all 0.2s ease;
+        text-align: left;
+      }
+
+      .rival-challenge-select-item:hover:not(:disabled) {
+        border-color: #f59e0b;
+        background: var(--color-surface-container);
+        transform: translateY(-1px);
+      }
+
+      .rival-challenge-select-item:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .rival-select-meta {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .rival-select-name {
+        font-size: 14px;
+        font-weight: 800;
+        color: var(--color-text-primary);
+      }
+
+      .rival-select-tokens {
+        font-size: 11px;
+        font-weight: 700;
+        color: #f59e0b;
+      }
+
+      .rival-select-tokens.no-tokens {
+        color: var(--color-text-tertiary);
+      }
+
+      .rival-status-badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: var(--radius-full);
+      }
+
+      .rival-status-badge.badge-warning {
+        background: rgba(245, 158, 11, 0.2);
+        color: #f59e0b;
+      }
+
+      .rival-status-badge.badge-disabled {
+        background: var(--color-surface-container);
+        color: var(--color-text-tertiary);
+      }
+
+      .btn-select-rival-pill {
+        font-size: 12px;
+        font-weight: 800;
+        color: #f59e0b;
+        background: rgba(245, 158, 11, 0.15);
+        padding: 4px 10px;
+        border-radius: var(--radius-full);
+      }
+
+      .challenge-modal-footer {
+        display: flex;
+        justify-content: flex-end;
+      }
+
       /* Spoiler Oculto */
       .hidden-spoiler-banner {
         background: var(--color-surface);
@@ -6208,6 +6872,25 @@ export class HitsterScorerComponent implements OnDestroy {
   isAudioLoading = signal(false);
   currentItunesPreviewUrl = signal<string>('');
 
+  // Selección de ranura en la línea de tiempo por el jugador en turno (0 a N)
+  activeGuesserSlot = signal<number | null>(null);
+
+  // Desafíos de rivales por ranura: { [slotIndex]: rivalPlayerId }
+  slotChallenges = signal<Record<number, string>>({});
+
+  // Modal para seleccionar qué rival desafía en una ranura específica
+  challengeModalSlot = signal<number | null>(null);
+
+  // Resumen de la evaluación del turno al revelar
+  turnEvaluationSummary = signal<{
+    actualYear: number;
+    validSlots: number[];
+    activeWon: boolean;
+    chosenSlot: number | null;
+    winningRivalId: string | null;
+    losingRivalIds: string[];
+  } | null>(null);
+
   // Base de datos de cartas Hitster y configuración regional
   cardsDatabase = signal<Record<string, Record<string, string>>>({});
   selectedCardCountry = signal<string>('us');
@@ -6952,6 +7635,9 @@ export class HitsterScorerComponent implements OnDestroy {
 
   setActiveGuesserPlayer(id: string): void {
     this.activeGuesserPlayerId.set(id);
+    this.activeGuesserSlot.set(null);
+    this.slotChallenges.set({});
+    this.turnEvaluationSummary.set(null);
   }
 
   toggleDigitalMode(): void {
@@ -7629,8 +8315,179 @@ export class HitsterScorerComponent implements OnDestroy {
     } catch {}
   }
 
+  // Obtener ranuras válidas para un año dado en base a las cartas del timeline
+  getValidSlotsForYear(cards: HitsterTimelineCard[], year: number): Set<number> {
+    return getValidSlotsForYear(cards, year);
+  }
+
+  isSlotCorrect(slotIndex: number): boolean {
+    const summary = this.turnEvaluationSummary();
+    if (!summary) return false;
+    return summary.validSlots.includes(slotIndex);
+  }
+
+  selectSlotForActiveGuesser(slotIndex: number): void {
+    if (this.isRevealed()) return;
+
+    if (this.activeGuesserSlot() === slotIndex) {
+      this.activeGuesserSlot.set(null);
+      return;
+    }
+
+    this.activeGuesserSlot.set(slotIndex);
+
+    // Si un rival había desafiado en esta misma ranura, se elimina ese desafío
+    if (this.slotChallenges()[slotIndex]) {
+      this.slotChallenges.update((prev) => {
+        const next = { ...prev };
+        delete next[slotIndex];
+        return next;
+      });
+    }
+  }
+
+  openChallengeModalForSlot(slotIndex: number): void {
+    if (this.isRevealed()) return;
+    if (this.activeGuesserSlot() === null) return;
+    if (this.activeGuesserSlot() === slotIndex) return;
+
+    this.challengeModalSlot.set(slotIndex);
+  }
+
+  closeChallengeModal(): void {
+    this.challengeModalSlot.set(null);
+  }
+
+  assignChallengeToRival(slotIndex: number, rivalId: string): void {
+    const tokens = this.getAvailableTokens(rivalId);
+    if (tokens <= 0) return;
+    if (this.isRivalAlreadyChallenging(rivalId)) return;
+
+    this.slotChallenges.update((prev) => ({
+      ...prev,
+      [slotIndex]: rivalId,
+    }));
+    this.closeChallengeModal();
+  }
+
+  removeChallengeFromSlot(slotIndex: number): void {
+    if (this.isRevealed()) return;
+
+    this.slotChallenges.update((prev) => {
+      const next = { ...prev };
+      delete next[slotIndex];
+      return next;
+    });
+  }
+
+  isRivalAlreadyChallenging(rivalId: string): boolean {
+    return Object.values(this.slotChallenges()).includes(rivalId);
+  }
+
+  isChallengeDisabledForSlot(slotIndex: number): boolean {
+    if (this.isRevealed()) return true;
+    if (this.activeGuesserSlot() === null) return true;
+    if (this.activeGuesserSlot() === slotIndex) return true;
+
+    const eligibleRivals = this.rivalPlayers().filter(
+      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id)
+    );
+    return eligibleRivals.length === 0;
+  }
+
+  getSlotRangeDescription(slotIndex: number, cards: HitsterTimelineCard[]): string {
+    const n = cards.length;
+    if (n === 0) return 'Única posición disponible';
+    if (slotIndex === 0) {
+      return `Antes de ${cards[0].year} (≤ ${cards[0].year})`;
+    }
+    if (slotIndex === n) {
+      return `Después de ${cards[n - 1].year} (≥ ${cards[n - 1].year})`;
+    }
+    return `Entre ${cards[slotIndex - 1].year} y ${cards[slotIndex].year}`;
+  }
+
+  getChallengeTooltip(slotIndex: number): string {
+    if (this.activeGuesserSlot() === null) {
+      return 'El jugador en turno debe colocar su carta primero';
+    }
+    if (this.activeGuesserSlot() === slotIndex) {
+      return 'No puedes desafiar en la posición elegida por el jugador en turno';
+    }
+    const eligibleRivals = this.rivalPlayers().filter(
+      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id)
+    );
+    if (eligibleRivals.length === 0) {
+      return 'Ningún rival tiene fichas disponibles para desafiar';
+    }
+    return 'Desafiar: apostar 1 ficha a que la canción pertenece aquí';
+  }
+
+  getPlayerName(playerId: string): string {
+    return this.match().players.find((p) => p.id === playerId)?.name || 'Jugador';
+  }
+
+  getLosingRivalsText(losingIds: string[]): string {
+    return losingIds.map((id) => this.getPlayerName(id)).join(', ');
+  }
+
   revealTrackDetails(): void {
     this.isRevealed.set(true);
+    this.evaluateTurnPlacementAndChallenges();
+  }
+
+  evaluateTurnPlacementAndChallenges(): void {
+    const revealed = this.revealedTrack();
+    let actualYear = 2000;
+    if (revealed?.year) {
+      const match = String(revealed.year).match(/\b(19\d\d|20\d\d)\b/);
+      if (match) actualYear = parseInt(match[1], 10);
+    }
+
+    const activeId = this.effectiveActiveGuesserId();
+    const pCards = this.getTimelineCardsForPlayer(activeId);
+    const validSlots = this.getValidSlotsForYear(pCards, actualYear);
+
+    const chosenSlot = this.activeGuesserSlot();
+    const activeWon = chosenSlot !== null && validSlots.has(chosenSlot);
+
+    const challenges = this.slotChallenges();
+    let winningRivalId: string | null = null;
+    const losingRivalIds: string[] = [];
+
+    // Determinar resultado de desafíos
+    for (const [slotStr, rivalId] of Object.entries(challenges)) {
+      const slotIdx = Number(slotStr);
+      if (!activeWon && validSlots.has(slotIdx) && !winningRivalId) {
+        winningRivalId = rivalId;
+      } else {
+        losingRivalIds.push(rivalId);
+      }
+    }
+
+    if (activeWon) {
+      this.awardSuccessToActivePlayer();
+      for (const rivalId of losingRivalIds) {
+        this.penalizeRivalToken(rivalId);
+      }
+    } else {
+      this.markActivePlayerFailed();
+      if (winningRivalId) {
+        this.awardStolenCardToRival(winningRivalId);
+      }
+      for (const rivalId of losingRivalIds) {
+        this.penalizeRivalToken(rivalId);
+      }
+    }
+
+    this.turnEvaluationSummary.set({
+      actualYear,
+      validSlots: Array.from(validSlots),
+      activeWon,
+      chosenSlot,
+      winningRivalId,
+      losingRivalIds,
+    });
   }
 
   // Asignar carta a un jugador guardando detalles para la línea de tiempo cronológica
@@ -7845,6 +8702,10 @@ export class HitsterScorerComponent implements OnDestroy {
     this.isRevealed.set(false);
     this.revealedTrack.set(null);
     this.resetTimer();
+    this.activeGuesserSlot.set(null);
+    this.slotChallenges.set({});
+    this.challengeModalSlot.set(null);
+    this.turnEvaluationSummary.set(null);
   }
 
   resetDjTrack(): void {

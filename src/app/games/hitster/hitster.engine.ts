@@ -582,6 +582,42 @@ export function drawRandomCardFromDeck(
 }
 
 /**
+ * Calcula las ranuras (intersticios) válidas en la línea de tiempo de un jugador para un año dado.
+ * Si N es el número de cartas en la línea de tiempo:
+ * - Ranura 0: antes de la primera carta (año <= año de la primera carta).
+ * - Ranura i (1 <= i < N): entre la carta i-1 y la carta i (año[i-1] <= año <= año[i]).
+ * - Ranura N: después de la última carta (año >= año de la última carta).
+ * Si hay empate con el año de una carta existente, ambas ranuras adyacentes son válidas (regla oficial).
+ */
+export function getValidSlotsForYear(cards: HitsterTimelineCard[], year: number): Set<number> {
+  const valid = new Set<number>();
+  const n = cards.length;
+  if (n === 0) {
+    valid.add(0);
+    return valid;
+  }
+
+  // Ranura 0: antes de la primera carta
+  if (year <= cards[0].year) {
+    valid.add(0);
+  }
+
+  // Ranuras intermedias: entre carta i-1 y carta i
+  for (let i = 1; i < n; i++) {
+    if (year >= cards[i - 1].year && year <= cards[i].year) {
+      valid.add(i);
+    }
+  }
+
+  // Ranura N: después de la última carta
+  if (year >= cards[n - 1].year) {
+    valid.add(n);
+  }
+
+  return valid;
+}
+
+/**
  * Función pura que analiza y parsea cualquier formato de URL, URI o código de Spotify,
  * incluyendo URLs oficiales de cartas físicas Hitster (ej. hitstergame.com/us/{id}).
  */

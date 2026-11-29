@@ -3,11 +3,13 @@ import {
   HitsterEngine,
   HitsterConfig,
   HitsterRoundInput,
+  HitsterTimelineCard,
   parseSpotifyTrackUrl,
   HITSTER_DEMO_TRACKS,
   searchItunesTrack,
   drawRandomCardFromDeck,
   HITSTER_CORE_CARDS,
+  getValidSlotsForYear,
 } from './hitster.engine';
 
 describe('HitsterEngine', () => {
@@ -349,6 +351,70 @@ describe('HitsterEngine', () => {
     it('retorna null con baraja vacía o inválida', () => {
       expect(drawRandomCardFromDeck({}, [])).toBeNull();
       expect(drawRandomCardFromDeck(null as any, [])).toBeNull();
+    });
+  });
+
+  describe('getValidSlotsForYear', () => {
+    it('retorna ranura 0 para una línea de tiempo vacía', () => {
+      const valid = getValidSlotsForYear([], 1985);
+      expect(valid.has(0)).toBe(true);
+      expect(valid.size).toBe(1);
+    });
+
+    it('evalúa correctamente con 1 carta en el timeline', () => {
+      const cards: HitsterTimelineCard[] = [
+        { id: 'c1', title: 'Song 1', artist: 'Artist 1', year: 1990 },
+      ];
+
+      // Año anterior a 1990 -> Ranura 0
+      const earlier = getValidSlotsForYear(cards, 1982);
+      expect(earlier.has(0)).toBe(true);
+      expect(earlier.has(1)).toBe(false);
+
+      // Año posterior a 1990 -> Ranura 1
+      const later = getValidSlotsForYear(cards, 2005);
+      expect(later.has(0)).toBe(false);
+      expect(later.has(1)).toBe(true);
+
+      // Año exacto 1990 (empate) -> Válido a ambos lados (Ranuras 0 y 1)
+      const tie = getValidSlotsForYear(cards, 1990);
+      expect(tie.has(0)).toBe(true);
+      expect(tie.has(1)).toBe(true);
+    });
+
+    it('evalúa todas las posiciones cronológicas y empates con múltiples cartas', () => {
+      const cards: HitsterTimelineCard[] = [
+        { id: 'c1', title: 'Song 75', artist: 'A', year: 1975 },
+        { id: 'c2', title: 'Song 88', artist: 'B', year: 1988 },
+        { id: 'c3', title: 'Song 05', artist: 'C', year: 2005 },
+      ];
+
+      // Antes de la primera (1960) -> Ranura 0
+      const r0 = getValidSlotsForYear(cards, 1960);
+      expect(r0.has(0)).toBe(true);
+      expect(r0.size).toBe(1);
+
+      // Entre primera y segunda (1980) -> Ranura 1
+      const r1 = getValidSlotsForYear(cards, 1980);
+      expect(r1.has(1)).toBe(true);
+      expect(r1.size).toBe(1);
+
+      // Entre segunda y tercera (2000) -> Ranura 2
+      const r2 = getValidSlotsForYear(cards, 2000);
+      expect(r2.has(2)).toBe(true);
+      expect(r2.size).toBe(1);
+
+      // Después de la última (2020) -> Ranura 3
+      const r3 = getValidSlotsForYear(cards, 2020);
+      expect(r3.has(3)).toBe(true);
+      expect(r3.size).toBe(1);
+
+      // Empate con 1988 (segunda carta) -> Ranura 1 y Ranura 2 válidas
+      const tie88 = getValidSlotsForYear(cards, 1988);
+      expect(tie88.has(1)).toBe(true);
+      expect(tie88.has(2)).toBe(true);
+      expect(tie88.has(0)).toBe(false);
+      expect(tie88.has(3)).toBe(false);
     });
   });
 });
