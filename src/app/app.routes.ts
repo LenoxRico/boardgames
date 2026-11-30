@@ -5,6 +5,8 @@ import { HistoryComponent } from './pages/history/history.component';
 import { RulesViewerComponent } from './pages/rules-viewer/rules-viewer.component';
 import { NewMatchComponent } from './pages/new-match/new-match.component';
 import { MatchLiveComponent } from './pages/match-live/match-live.component';
+import { JoinRoomComponent } from './pages/remote-room/join-room.component';
+import { HitsterRemotePlayerComponent } from './pages/remote-room/hitster-remote-player.component';
 
 export const routes: Routes = [
   {
@@ -42,6 +44,14 @@ export const routes: Routes = [
   {
     path: 'match/live/:matchId',
     component: MatchLiveComponent,
+  },
+  {
+    path: 'match/join',
+    component: JoinRoomComponent,
+  },
+  {
+    path: 'match/room/:roomId',
+    component: HitsterRemotePlayerComponent,
   },
   {
     path: '**',

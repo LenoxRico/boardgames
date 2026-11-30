@@ -1,0 +1,37 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    match /rooms/{roomId} {
+      // Cualquier cliente autenticado (anónimo) puede leer los datos públicos de la sala
+      allow read: if isAuthenticated();
+
+      // Solo el creador inicial puede establecerse como masterUid
+      allow create: if isAuthenticated() && request.resource.data.masterUid == request.auth.uid;
+
+      // Actualizaciones permitidas para el flujo de juego coordinado
+      allow update: if isAuthenticated();
+
+      // Solo el Master puede eliminar la sala
+      allow delete: if isAuthenticated() && resource.data.masterUid == request.auth.uid;
+
+      // Subcolección privada Anti-Spoilers (URL de audio secreta)
+      match /secret_turn/{turnDoc} {
+        // Solo pueden leer: el jugador en turno (allowedUid) o el Master de la sala
+        allow read: if isAuthenticated() && (
+          request.auth.uid == resource.data.allowedUid ||
+          request.auth.uid == get(/databases/$(database)/documents/rooms/$(roomId)).data.masterUid
+        );
+
+        // Solo el Master puede crear o actualizar el documento secreto del turno
+        allow write: if isAuthenticated() && (
+          request.auth.uid == get(/databases/$(database)/documents/rooms/$(roomId)).data.masterUid
+        );
+      }
+    }
+  }
+}

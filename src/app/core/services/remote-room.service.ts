@@ -1,0 +1,555 @@
+import { Injectable, signal } from '@angular/core';
+import { initializeApp, getApps, getApp, FirebaseApp } from 'firebase/app';
+import { getAuth, signInAnonymously, onAuthStateChanged, User, Auth } from 'firebase/auth';
+import {
+  getFirestore,
+  doc,
+  setDoc,
+  getDoc,
+  updateDoc,
+  onSnapshot,
+  runTransaction,
+  Firestore,
+  Unsubscribe,
+  serverTimestamp,
+} from 'firebase/firestore';
+import { firebaseConfig, isFirebaseConfigured } from '../../../environments/firebase.config';
+import { MatchRecord } from '../models/match.interface';
+import { HitsterConfig, HitsterTimelineCard } from '../../games/hitster/hitster.engine';
+
+export interface RemotePlayerInfo {
+  id: string;
+  name: string;
+  claimedByUid: string | null;
+  claimedByName?: string;
+  tokens: number;
+  timeline: HitsterTimelineCard[];
+}
+
+export interface RemoteTurnPublicTrack {
+  hasAudio: boolean;
+  durationSeconds: number;
+  title?: string;
+  artist?: string;
+  year?: number | string;
+  albumArt?: string;
+}
+
+export interface RemoteTurnResolution {
+  actualYear: number;
+  activePlayerSuccess: boolean;
+  winnerRivalId: string | null;
+  loserRivalIds: string[];
+}
+
+export interface RemoteTurnState {
+  roundNumber: number;
+  activePlayerId: string;
+  status: 'idle' | 'playing_song' | 'slot_chosen' | 'revealed';
+  publicTrackInfo: RemoteTurnPublicTrack | null;
+  activeGuesserSlot: number | null;
+  slotChallenges: Record<number, string>; // { [slotIndex]: rivalPlayerId }
+  resolutionSummary?: RemoteTurnResolution | null;
+}
+
+export interface RemoteRoomDoc {
+  roomId: string;
+  matchId: string;
+  gameId: string;
+  masterUid: string;
+  status: 'lobby' | 'playing' | 'ended';
+  createdAt: number;
+  updatedAt: number;
+  config: HitsterConfig;
+  players: RemotePlayerInfo[];
+  turn: RemoteTurnState;
+}
+
+export interface SecretTurnData {
+  allowedUid: string;
+  previewUrl: string;
+  title: string;
+  artist: string;
+  year: number;
+}
+
+const SESSION_STORAGE_KEY_PREFIX = 'hitster_remote_session_';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class RemoteRoomService {
+  private app?: FirebaseApp;
+  private auth?: Auth;
+  private firestore?: Firestore;
+
+  readonly isConfigured = signal<boolean>(isFirebaseConfigured());
+  readonly currentUserId = signal<string | null>(null);
+
+  constructor() {
+    if (this.isConfigured()) {
+      this.initFirebase();
+    }
+  }
+
+  /**
+   * Inicializa Firebase si las credenciales están presentes.
+   */
+  private initFirebase(): void {
+    try {
+      this.app = getApps().length > 0 ? getApp() : initializeApp(firebaseConfig);
+      this.auth = getAuth(this.app);
+      this.firestore = getFirestore(this.app);
+
+      onAuthStateChanged(this.auth, (user) => {
+        this.currentUserId.set(user?.uid || null);
+      });
+    } catch (err) {
+      console.warn('Firebase initialization error:', err);
+    }
+  }
+
+  /**
+   * Asegura que el cliente disponga de una sesión anónima con Firebase Auth.
+   */
+  async ensureAuth(): Promise<User> {
+    if (!this.isConfigured()) {
+      throw new Error(
+        'Firebase no está configurado. Por favor ingresa tus credenciales en src/environments/firebase.config.ts'
+      );
+    }
+    if (!this.auth) {
+      this.initFirebase();
+    }
+    if (!this.auth) {
+      throw new Error('No se pudo inicializar Firebase Auth');
+    }
+
+    if (this.auth.currentUser) {
+      this.currentUserId.set(this.auth.currentUser.uid);
+      return this.auth.currentUser;
+    }
+
+    const cred = await signInAnonymously(this.auth);
+    this.currentUserId.set(cred.user.uid);
+    return cred.user;
+  }
+
+  /**
+   * Genera un código de sala corto (6 caracteres alfanuméricos legibles).
+   */
+  generateRoomCode(): string {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // Excluye 0, O, 1, I para evitar confusiones
+    let code = '';
+    for (let i = 0; i < 6; i++) {
+      code += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return code;
+  }
+
+  /**
+   * Guarda localmente en el dispositivo la sesión de jugador tomada.
+   */
+  saveClaimedSession(roomId: string, playerId: string): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.setItem(
+          `${SESSION_STORAGE_KEY_PREFIX}${roomId.toUpperCase()}`,
+          JSON.stringify({ playerId, timestamp: Date.now() })
+        );
+      } catch (e) {
+        console.warn('Could not save local player session:', e);
+      }
+    }
+  }
+
+  /**
+   * Recupera la sesión de jugador tomada previamente para esta sala.
+   */
+  getClaimedSession(roomId: string): string | null {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        const raw = window.localStorage.getItem(
+          `${SESSION_STORAGE_KEY_PREFIX}${roomId.toUpperCase()}`
+        );
+        if (!raw) return null;
+        const data = JSON.parse(raw);
+        return data?.playerId || null;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  /**
+   * Limpia la sesión de jugador guardada en este dispositivo.
+   */
+  clearClaimedSession(roomId: string): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        window.localStorage.removeItem(`${SESSION_STORAGE_KEY_PREFIX}${roomId.toUpperCase()}`);
+      } catch {}
+    }
+  }
+
+  /**
+   * MASTER: Crea o sincroniza el documento de sala en Firestore.
+   */
+  async createOrUpdateRoom(
+    roomId: string,
+    match: MatchRecord<HitsterConfig, any>,
+    playersData: RemotePlayerInfo[],
+    turnState: RemoteTurnState,
+    secretAudio?: SecretTurnData
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: match.gameId,
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : 'playing',
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: turnState,
+    };
+
+    // Verificar si existe para no sobreescribir createdAt
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+    }
+
+    await setDoc(roomRef, roomPayload, { merge: true });
+
+    // Si hay audio secreto para el turno, guardarlo en la subcolección privada
+    if (secretAudio) {
+      const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'secret_turn', 'current');
+      await setDoc(secretRef, secretAudio);
+    }
+  }
+
+  /**
+   * MASTER: Actualiza el estado del turno y opcionalmente el audio privado.
+   */
+  async updateMasterTurnState(
+    roomId: string,
+    turnState: RemoteTurnState,
+    secretAudio?: SecretTurnData | null
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    await updateDoc(roomRef, {
+      turn: turnState,
+      updatedAt: Date.now(),
+    });
+
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'secret_turn', 'current');
+    if (secretAudio) {
+      await setDoc(secretRef, secretAudio);
+    } else if (secretAudio === null) {
+      await setDoc(secretRef, {
+        allowedUid: '',
+        previewUrl: '',
+        title: '',
+        artist: '',
+        year: 0,
+      });
+    }
+  }
+
+  /**
+   * MASTER: Actualiza la lista completa de jugadores (puntajes, fichas, timelines).
+   */
+  async updateRoomPlayers(roomId: string, players: RemotePlayerInfo[]): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(roomRef, {
+      players,
+      updatedAt: Date.now(),
+    });
+  }
+
+  /**
+   * CLIENTE: Obtiene los datos de una sala una sola vez.
+   */
+  async getRoomData(roomId: string): Promise<RemoteRoomDoc | null> {
+    await this.ensureAuth();
+    if (!this.firestore) return null;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    const snap = await getDoc(roomRef);
+    if (!snap.exists()) return null;
+    return snap.data() as RemoteRoomDoc;
+  }
+
+  /**
+   * CLIENTE: Escucha reactiva en tiempo real al documento de la sala.
+   */
+  listenToRoom(roomId: string, onUpdate: (room: RemoteRoomDoc) => void): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    return onSnapshot(
+      roomRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          onUpdate(snapshot.data() as RemoteRoomDoc);
+        }
+      },
+      (err) => {
+        console.error('Error listening to room snapshot:', err);
+      }
+    );
+  }
+
+  /**
+   * CLIENTE / MASTER: Escucha reactiva a los metadatos y audio secreto del turno actual.
+   */
+  listenToSecretTurn(roomId: string, onUpdate: (secret: SecretTurnData | null) => void): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'secret_turn', 'current');
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          onUpdate(snapshot.data() as SecretTurnData);
+        } else {
+          onUpdate(null);
+        }
+      },
+      (err) => {
+        // Si no tiene permiso de lectura (porque no es el jugador activo), Firestore lanzará error aquí
+        onUpdate(null);
+      }
+    );
+  }
+
+  /**
+   * CLIENTE: Reclama un asiento de jugador mediante una transacción atómica.
+   */
+  async claimPlayerSeat(
+    roomId: string,
+    playerId: string,
+    playerName: string
+  ): Promise<{ success: boolean; message?: string }> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const roomSnap = await transaction.get(roomRef);
+        if (!roomSnap.exists()) {
+          throw new Error('La sala ya no existe.');
+        }
+
+        const data = roomSnap.data() as RemoteRoomDoc;
+        const players = [...(data.players || [])];
+        const targetPlayer = players.find((p) => p.id === playerId);
+
+        if (!targetPlayer) {
+          throw new Error('El jugador no pertenece a esta partida.');
+        }
+
+        // Si ya está reclamado por otro UID diferente
+        if (targetPlayer.claimedByUid && targetPlayer.claimedByUid !== user.uid) {
+          throw new Error(
+            `El jugador "${targetPlayer.name}" ya fue seleccionado por otro dispositivo.`
+          );
+        }
+
+        // Liberar cualquier otro jugador que este mismo usuario tuviera reclamado en la sala
+        players.forEach((p) => {
+          if (p.claimedByUid === user.uid && p.id !== playerId) {
+            p.claimedByUid = null;
+            p.claimedByName = undefined;
+          }
+        });
+
+        // Asignar el asiento
+        targetPlayer.claimedByUid = user.uid;
+        targetPlayer.claimedByName = playerName;
+
+        transaction.update(roomRef, {
+          players,
+          updatedAt: Date.now(),
+        });
+      });
+
+      this.saveClaimedSession(cleanRoomId, playerId);
+      return { success: true };
+    } catch (err: any) {
+      return {
+        success: false,
+        message: err?.message || 'Error al seleccionar jugador.',
+      };
+    }
+  }
+
+  /**
+   * CLIENTE: Libera el asiento de jugador para que otro dispositivo pueda tomarlo.
+   */
+  async releasePlayerSeat(roomId: string, playerId: string): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) return;
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const roomSnap = await transaction.get(roomRef);
+        if (!roomSnap.exists()) return;
+
+        const data = roomSnap.data() as RemoteRoomDoc;
+        const players = [...(data.players || [])];
+        const targetPlayer = players.find((p) => p.id === playerId);
+
+        if (targetPlayer && targetPlayer.claimedByUid === user.uid) {
+          targetPlayer.claimedByUid = null;
+          targetPlayer.claimedByName = undefined;
+          transaction.update(roomRef, {
+            players,
+            updatedAt: Date.now(),
+          });
+        }
+      });
+    } catch (err) {
+      console.warn('Error releasing player seat:', err);
+    } finally {
+      this.clearClaimedSession(cleanRoomId);
+    }
+  }
+
+  /**
+   * JUGADOR ACTIVO: Envía la selección de ranura en su línea de tiempo.
+   */
+  async submitActiveGuesserSlot(roomId: string, slotIdx: number | null): Promise<void> {
+    await this.ensureAuth();
+    if (!this.firestore) return;
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const roomSnap = await getDoc(roomRef);
+    if (!roomSnap.exists()) return;
+
+    const room = roomSnap.data() as RemoteRoomDoc;
+    const currentTurn = room.turn;
+
+    // Si se deselecciona o selecciona nueva ranura, limpiamos cualquier desafío en la misma ranura
+    const challenges = { ...(currentTurn.slotChallenges || {}) };
+    if (slotIdx !== null && challenges[slotIdx]) {
+      delete challenges[slotIdx];
+    }
+
+    await updateDoc(roomRef, {
+      'turn.activeGuesserSlot': slotIdx,
+      'turn.status': slotIdx !== null ? 'slot_chosen' : 'playing_song',
+      'turn.slotChallenges': challenges,
+      updatedAt: Date.now(),
+    });
+  }
+
+  /**
+   * RIVAL: Envía o actualiza un desafío con ficha Hitster en una ranura del timeline del activo.
+   */
+  async submitSlotChallenge(
+    roomId: string,
+    slotIdx: number,
+    rivalPlayerId: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const roomSnap = await transaction.get(roomRef);
+        if (!roomSnap.exists()) throw new Error('Sala no encontrada');
+
+        const room = roomSnap.data() as RemoteRoomDoc;
+        const turn = room.turn;
+
+        if (turn.activeGuesserSlot === null) {
+          throw new Error('El jugador en turno aún no ha colocado su canción.');
+        }
+
+        if (turn.activeGuesserSlot === slotIdx) {
+          throw new Error('No puedes desafiar en la misma ranura que el jugador activo.');
+        }
+
+        const challenges = { ...(turn.slotChallenges || {}) };
+
+        // Un rival solo puede desafiar una vez por turno: removerlo de otra ranura si ya desafió
+        for (const [s, pId] of Object.entries(challenges)) {
+          if (pId === rivalPlayerId) {
+            delete challenges[Number(s)];
+          }
+        }
+
+        challenges[slotIdx] = rivalPlayerId;
+
+        transaction.update(roomRef, {
+          'turn.slotChallenges': challenges,
+          updatedAt: Date.now(),
+        });
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al desafiar' };
+    }
+  }
+
+  /**
+   * RIVAL: Cancela su desafío en una ranura.
+   */
+  async removeSlotChallenge(roomId: string, slotIdx: number): Promise<void> {
+    await this.ensureAuth();
+    if (!this.firestore) return;
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const roomSnap = await getDoc(roomRef);
+    if (!roomSnap.exists()) return;
+
+    const room = roomSnap.data() as RemoteRoomDoc;
+    const challenges = { ...(room.turn.slotChallenges || {}) };
+    delete challenges[slotIdx];
+
+    await updateDoc(roomRef, {
+      'turn.slotChallenges': challenges,
+      updatedAt: Date.now(),
+    });
+  }
+}

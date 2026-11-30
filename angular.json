@@ -34,7 +34,8 @@
               "src/styles.scss"
             ],
             "allowedCommonJsDependencies": [
-              "jsqr"
+              "jsqr",
+              "qrcode"
             ]
           },
           "configurations": {

@@ -40,6 +40,26 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
             </div>
           </div>
 
+          <!-- Banner de Acceso a Sala Remota si es Hitster -->
+          @if (game.metadata.id === 'hitster') {
+            <div class="join-room-promo-card">
+              <div class="promo-icon-badge">
+                <span class="material-symbols-outlined">cell_tower</span>
+              </div>
+              <div class="promo-content">
+                <h3 class="promo-title">¿Vas a unirte a una mesa en marcha?</h3>
+                <p class="promo-subtitle">
+                  Si otro jugador ya creó la sala en su dispositivo, entra aquí con tu móvil para participar.
+                </p>
+              </div>
+              <a routerLink="/match/join" class="btn-join-promo">
+                <span>Unirse a Sala</span>
+                <span class="btn-beta-tag">BETA</span>
+                <span class="material-symbols-outlined">arrow_forward</span>
+              </a>
+            </div>
+          }
+
           <!-- SECCIÓN 1: Jugadores -->
           <div class="setup-section">
             <div class="section-title-row">
@@ -203,6 +223,23 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
               <span class="material-symbols-outlined">play_circle</span>
               <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
             </button>
+
+            @if (game.metadata.id === 'hitster') {
+              <div class="actions-separator">
+                <span>- o -</span>
+              </div>
+
+              <button
+                type="button"
+                class="btn-create-remote-room"
+                [disabled]="!isPlayerCountValid()"
+                (click)="startMatchWithRemoteRoom()"
+              >
+                <span class="material-symbols-outlined">cell_tower</span>
+                <span>Crear Sala ({{ players().length }} Jugadores)</span>
+                <span class="btn-beta-tag">BETA</span>
+              </button>
+            }
           </div>
         </div>
       } @else {
@@ -268,6 +305,73 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
       gap: var(--space-md);
       padding-bottom: var(--space-md);
       border-bottom: 1px solid var(--color-border-subtle);
+    }
+
+    .join-room-promo-card {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-md);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(239, 68, 68, 0.15));
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+      flex-wrap: wrap;
+    }
+
+    .promo-icon-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffffff;
+      flex-shrink: 0;
+    }
+
+    .promo-icon-badge .material-symbols-outlined {
+      font-size: 24px;
+    }
+
+    .promo-content {
+      flex: 1;
+      min-width: 220px;
+    }
+
+    .promo-title {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--color-text-primary);
+    }
+
+    .promo-subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+    }
+
+    .btn-join-promo {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 9px 18px;
+      border-radius: var(--radius-md);
+      background: #f59e0b;
+      color: #0f172a;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 800;
+      transition: transform 0.2s, background 0.2s;
+    }
+
+    .btn-join-promo:hover {
+      background: #fbbf24;
+      transform: translateY(-1px);
     }
 
     .game-badge-icon {
@@ -673,6 +777,69 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
     .btn-start-match:not(:disabled):active {
       transform: scale(0.98);
     }
+
+    .actions-separator {
+      margin: 12px 0;
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--color-text-secondary);
+      letter-spacing: 2px;
+    }
+
+    .btn-create-remote-room {
+      width: 100%;
+      min-height: 50px;
+      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 800;
+      border: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35);
+      transition: transform 0.1s ease, opacity 0.2s;
+    }
+
+    .btn-create-remote-room:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-create-remote-room:not(:disabled):active {
+      transform: scale(0.98);
+    }
+
+    .btn-beta-tag {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.25);
+      color: #ffffff;
+      text-transform: uppercase;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      margin-left: 6px;
+    }
+
+    .btn-create-remote-room .btn-beta-tag {
+      background: rgba(255, 255, 255, 0.25);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.4);
+    }
+
+    .btn-join-promo .btn-beta-tag {
+      background: #0f172a;
+      color: #fbbf24;
+      font-size: 9px;
+    }
   `],
 })
 export class NewMatchComponent {
@@ -786,7 +953,11 @@ export class NewMatchComponent {
     return true;
   }
 
-  async startMatch(): Promise<void> {
+  async startMatchWithRemoteRoom(): Promise<void> {
+    await this.startMatch(true);
+  }
+
+  async startMatch(withRemoteRoom = false): Promise<void> {
     const game = this.selectedGame();
     if (!game || !this.isPlayerCountValid()) return;
 
@@ -800,6 +971,8 @@ export class NewMatchComponent {
     );
 
     // Navigate to live scorer
-    this.router.navigate(['/match/live', match.id]);
+    this.router.navigate(['/match/live', match.id], {
+      queryParams: withRemoteRoom ? { createRoom: 'true' } : undefined,
+    });
   }
 }

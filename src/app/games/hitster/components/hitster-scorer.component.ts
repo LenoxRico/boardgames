@@ -12,7 +12,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router } from '@angular/router';
+import { Router, ActivatedRoute } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import jsQR from 'jsqr';
 import { MatchRecord } from '../../../core/models/match.interface';
@@ -34,6 +34,15 @@ import {
   getValidSlotsForYear,
 } from '../hitster.engine';
 import { HITSTER_RULES } from '../hitster.rules';
+import {
+  RemoteRoomService,
+  RemoteRoomDoc,
+  RemotePlayerInfo,
+  RemoteTurnState,
+  SecretTurnData,
+} from '../../../core/services/remote-room.service';
+import { generateQrDataUrl } from '../../../shared/utils/qr-generator';
+import { Unsubscribe } from 'firebase/firestore';
 
 interface RevealedTrackDetails {
   title: string;
@@ -85,6 +94,30 @@ interface RevealedTrackDetails {
             </p>
           </div>
           <div class="header-actions">
+            <!-- Botón Pill de Sala Remota Multijugador -->
+            <button
+              type="button"
+              class="btn-remote-room-pill"
+              [class.room-active]="remoteRoomId() !== null"
+              (click)="openRemoteRoomModal()"
+              title="Abrir panel de sala remota para conectar móviles"
+            >
+              <span class="material-symbols-outlined pill-icon">cell_tower</span>
+              <span class="pill-text">
+                {{
+                  remoteRoomId()
+                    ? 'Sala #' + remoteRoomId() + (connectedPlayersCount() > 0 ? ' (' + connectedPlayersCount() + ' 📱)' : '')
+                    : 'Sala Remota'
+                }}
+              </span>
+              @if (!remoteRoomId()) {
+                <span class="pill-beta-tag">BETA</span>
+              }
+              @if (remoteRoomId()) {
+                <span class="live-dot-pulse"></span>
+              }
+            </button>
+
             <!-- Botón Pill de Proveedor Musical (Spotify / Apple Music) -->
             <button
               type="button"
@@ -2239,6 +2272,161 @@ interface RevealedTrackDetails {
                 <span>Sí, Finalizar Partida</span>
               </button>
             </div>
+          </div>
+        </div>
+      }
+
+      <!-- MODAL: Sala Multijugador Remota (Master) -->
+      @if (showRemoteRoomModal()) {
+        <div class="modal-overlay" (click)="closeRemoteRoomModal()">
+          <div class="modal-dialog-card remote-room-dialog" (click)="$event.stopPropagation()">
+            <div class="modal-header">
+              <div class="modal-title-group">
+                <div class="modal-icon-badge remote-icon-badge">
+                  <span class="material-symbols-outlined">cell_tower</span>
+                </div>
+                <div>
+                  <h3 class="modal-title">Sala Multijugador Remota</h3>
+                  <span class="modal-subtitle">Conecta los móviles de los jugadores a esta mesa</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn-close-modal"
+                (click)="closeRemoteRoomModal()"
+                aria-label="Cerrar modal"
+              >
+                <span class="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            @if (!isFirebaseConfigured()) {
+              <div class="firebase-warning-box">
+                <span class="material-symbols-outlined warning-icon">warning</span>
+                <div>
+                  <strong>Firebase no está configurado</strong>
+                  <p>
+                    Para crear una sala, ingresa tus credenciales de Firebase en
+                    <code>src/environments/firebase.config.ts</code>.
+                  </p>
+                </div>
+              </div>
+            } @else if (!remoteRoomId()) {
+              <div class="room-setup-prompt">
+                <div class="setup-feature-list">
+                  <div class="feature-item">
+                    <span class="material-symbols-outlined">headphones</span>
+                    <div>
+                      <strong>Audio Privado en Celular</strong>
+                      <p>Cada jugador escucha en su teléfono únicamente la canción que le toca adivinar.</p>
+                    </div>
+                  </div>
+                  <div class="feature-item">
+                    <span class="material-symbols-outlined">visibility_off</span>
+                    <div>
+                      <strong>Protección Total Anti-Spoilers</strong>
+                      <p>Nadie verá el título, artista ni año hasta que tú pulses "Revelar" en esta mesa.</p>
+                    </div>
+                  </div>
+                  <div class="feature-item">
+                    <span class="material-symbols-outlined">crisis_alert</span>
+                    <div>
+                      <strong>Desafíos en Tiempo Real</strong>
+                      <p>Los rivales pueden apostar fichas Hitster desde su móvil y ver el timeline del jugador activo.</p>
+                    </div>
+                  </div>
+                </div>
+
+                @if (remoteRoomError()) {
+                  <div class="room-error-banner">
+                    <span>{{ remoteRoomError() }}</span>
+                  </div>
+                }
+
+                <button
+                  type="button"
+                  class="btn-create-room-hero"
+                  [disabled]="isCreatingRoom()"
+                  (click)="createRemoteRoom()"
+                >
+                  <span class="material-symbols-outlined">add_to_queue</span>
+                  <span>{{ isCreatingRoom() ? 'Creando Sala...' : 'Crear Sala Remota Ahora' }}</span>
+                  <span class="hero-beta-tag">BETA</span>
+                </button>
+              </div>
+            } @else {
+              <!-- Sala Activa -->
+              <div class="active-room-panel">
+                <div class="room-code-showcase">
+                  <span class="code-label">CÓDIGO DE SALA:</span>
+                  <div class="code-display">
+                    <span class="code-text">{{ remoteRoomId() }}</span>
+                    <button
+                      type="button"
+                      class="btn-copy-code"
+                      (click)="copyRoomCode()"
+                      title="Copiar código"
+                    >
+                      <span class="material-symbols-outlined">content_copy</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Código QR para escaneo instantáneo -->
+                <div class="qr-showcase-box">
+                  @if (qrCodeDataUrl()) {
+                    <img [src]="qrCodeDataUrl()" alt="Código QR para unirse" class="room-qr-img" />
+                  } @else {
+                    <div class="qr-loading-placeholder">Generando QR...</div>
+                  }
+                  <span class="qr-instruction">
+                    📱 Los jugadores pueden escanear este código QR con la cámara de su celular para unirse
+                  </span>
+                </div>
+
+                <!-- Enlace Directo -->
+                <div class="direct-link-row">
+                  <input
+                    type="text"
+                    class="direct-link-input"
+                    readonly
+                    [value]="getJoinRoomUrl()"
+                  />
+                  <button
+                    type="button"
+                    class="btn-copy-link"
+                    (click)="copyJoinLink()"
+                  >
+                    <span class="material-symbols-outlined">
+                      {{ copiedLinkNotice() ? 'check' : 'link' }}
+                    </span>
+                    <span>{{ copiedLinkNotice() ? '¡Copiado!' : 'Copiar Enlace' }}</span>
+                  </button>
+                </div>
+
+                <!-- Estado de Jugadores Conectados -->
+                <div class="connected-players-section">
+                  <h4>Jugadores en Mesa ({{ connectedPlayersCount() }} / {{ match().players.length }} conectados)</h4>
+                  <div class="connected-players-list">
+                    @for (p of match().players; track p.id) {
+                      @let remoteP = getRemotePlayerInfo(p.id);
+                      @let isConnected = !!remoteP?.claimedByUid;
+
+                      <div class="connected-player-item" [class.connected]="isConnected">
+                        <span class="status-dot" [class.online]="isConnected"></span>
+                        <div class="player-item-meta">
+                          <span class="player-item-name">{{ p.name }}</span>
+                          <span class="player-item-status">
+                            {{ isConnected ? '📱 Móvil conectado' : '⏳ Esperando conexión...' }}
+                          </span>
+                        </div>
+                        <span class="player-item-tokens">🪙 {{ getAvailableTokens(p.id) }}</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
           </div>
         </div>
       }
@@ -6748,6 +6936,308 @@ interface RevealedTrackDetails {
         gap: var(--space-xs);
         margin-top: var(--space-xs);
       }
+
+      /* Sala Remota (Master) */
+      .btn-remote-room-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 14px;
+        border-radius: 20px;
+        border: 1px solid var(--color-border-default);
+        background: var(--color-surface-container);
+        color: var(--color-text-primary);
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s;
+        position: relative;
+      }
+
+      .btn-remote-room-pill:hover {
+        border-color: #f59e0b;
+        transform: translateY(-1px);
+      }
+
+      .btn-remote-room-pill.room-active {
+        border-color: #10b981;
+        background: rgba(16, 185, 129, 0.15);
+        color: #10b981;
+      }
+
+      .pill-beta-tag {
+        font-size: 9px;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: #f59e0b;
+        color: #0f172a;
+        text-transform: uppercase;
+        margin-left: 2px;
+      }
+
+      .hero-beta-tag {
+        font-size: 10px;
+        font-weight: 900;
+        letter-spacing: 0.5px;
+        padding: 2px 6px;
+        border-radius: 6px;
+        background: rgba(255, 255, 255, 0.25);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.4);
+        text-transform: uppercase;
+      }
+
+      .live-dot-pulse {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #10b981;
+        animation: pulse 1.5s infinite;
+      }
+
+      .remote-room-dialog {
+        max-width: 540px;
+      }
+
+      .remote-icon-badge {
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        color: #ffffff;
+      }
+
+      .firebase-warning-box {
+        display: flex;
+        gap: var(--space-sm);
+        padding: var(--space-md);
+        background: rgba(245, 158, 11, 0.15);
+        border: 1px solid #f59e0b;
+        border-radius: var(--radius-lg);
+        color: #f59e0b;
+      }
+
+      .firebase-warning-box p {
+        margin: 4px 0 0;
+        font-size: 12px;
+        color: var(--color-text-primary);
+      }
+
+      .room-setup-prompt {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-md);
+      }
+
+      .setup-feature-list {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-sm);
+      }
+
+      .feature-item {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--space-sm);
+        padding: var(--space-sm) var(--space-md);
+        background: var(--color-surface-container-high);
+        border-radius: var(--radius-md);
+      }
+
+      .feature-item .material-symbols-outlined {
+        color: #f59e0b;
+        font-size: 22px;
+        margin-top: 2px;
+      }
+
+      .feature-item strong {
+        font-size: 13px;
+        color: var(--color-text-primary);
+      }
+
+      .feature-item p {
+        margin: 2px 0 0;
+        font-size: 12px;
+        color: var(--color-text-secondary);
+      }
+
+      .btn-create-room-hero {
+        height: 50px;
+        border-radius: var(--radius-lg);
+        border: none;
+        background: linear-gradient(135deg, #f59e0b, #ef4444);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: opacity 0.2s;
+      }
+
+      .btn-create-room-hero:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .active-room-panel {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-md);
+      }
+
+      .room-code-showcase {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: var(--space-sm) var(--space-md);
+        background: var(--color-surface-container-high);
+        border-radius: var(--radius-lg);
+      }
+
+      .code-label {
+        font-size: 12px;
+        font-weight: 800;
+        color: var(--color-text-secondary);
+      }
+
+      .code-display {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+      }
+
+      .code-text {
+        font-size: 24px;
+        font-weight: 900;
+        letter-spacing: 3px;
+        color: #f59e0b;
+      }
+
+      .btn-copy-code {
+        background: transparent;
+        border: none;
+        color: var(--color-text-secondary);
+        cursor: pointer;
+        padding: 4px;
+      }
+
+      .qr-showcase-box {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: var(--space-xs);
+        padding: var(--space-md);
+        background: #ffffff;
+        border-radius: var(--radius-lg);
+        color: #0f172a;
+      }
+
+      .room-qr-img {
+        width: 180px;
+        height: 180px;
+        object-fit: contain;
+      }
+
+      .qr-instruction {
+        font-size: 11px;
+        font-weight: 700;
+        color: #475569;
+        text-align: center;
+      }
+
+      .direct-link-row {
+        display: flex;
+        gap: var(--space-xs);
+      }
+
+      .direct-link-input {
+        flex: 1;
+        padding: 8px 12px;
+        border-radius: var(--radius-md);
+        border: 1px solid var(--color-border-default);
+        background: var(--color-surface-container-high);
+        color: var(--color-text-secondary);
+        font-size: 12px;
+      }
+
+      .btn-copy-link {
+        padding: 8px 14px;
+        border-radius: var(--radius-md);
+        border: none;
+        background: #f59e0b;
+        color: #0f172a;
+        font-size: 12px;
+        font-weight: 800;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .connected-players-section h4 {
+        margin: 0 0 var(--space-xs);
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--color-text-primary);
+      }
+
+      .connected-players-list {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .connected-player-item {
+        display: flex;
+        align-items: center;
+        gap: var(--space-sm);
+        padding: 8px 12px;
+        border-radius: var(--radius-md);
+        background: var(--color-surface-container-high);
+        border: 1px solid var(--color-border-default);
+      }
+
+      .connected-player-item.connected {
+        border-color: #10b981;
+        background: rgba(16, 185, 129, 0.08);
+      }
+
+      .status-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--color-text-secondary);
+      }
+
+      .status-dot.online {
+        background: #10b981;
+        box-shadow: 0 0 6px #10b981;
+      }
+
+      .player-item-meta {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+
+      .player-item-name {
+        font-size: 13px;
+        font-weight: 800;
+        color: var(--color-text-primary);
+      }
+
+      .player-item-status {
+        font-size: 11px;
+        color: var(--color-text-secondary);
+      }
+
+      .player-item-tokens {
+        font-size: 12px;
+        font-weight: 700;
+        color: #f59e0b;
+      }
     `,
   ],
 })
@@ -6756,8 +7246,29 @@ export class HitsterScorerComponent implements OnDestroy {
   private matchManager = inject(MatchManagerService);
   private registry = inject(GameRegistryService);
   private router = inject(Router);
+  private route = inject(ActivatedRoute);
   private sanitizer = inject(DomSanitizer);
+  private remoteRoomService = inject(RemoteRoomService);
   private engine = new HitsterEngine();
+
+  // ==========================================
+  // SALA MULTIJUGADOR REMOTA (MASTER)
+  // ==========================================
+  readonly isFirebaseConfigured = this.remoteRoomService.isConfigured;
+  readonly remoteRoomId = signal<string | null>(null);
+  readonly showRemoteRoomModal = signal<boolean>(false);
+  readonly qrCodeDataUrl = signal<string>('');
+  readonly remoteRoomDoc = signal<RemoteRoomDoc | null>(null);
+  readonly isCreatingRoom = signal<boolean>(false);
+  readonly remoteRoomError = signal<string>('');
+  readonly copiedLinkNotice = signal<boolean>(false);
+  private remoteRoomUnsub?: Unsubscribe;
+
+  readonly connectedPlayersCount = computed(() => {
+    const doc = this.remoteRoomDoc();
+    if (!doc || !doc.players) return 0;
+    return doc.players.filter((p) => Boolean(p.claimedByUid)).length;
+  });
 
   readonly Math = Math;
   readonly gameTheme = computed(() => this.registry.getGame(this.match().gameId)?.metadata?.theme);
@@ -7231,9 +7742,27 @@ export class HitsterScorerComponent implements OnDestroy {
             }
           }
         } catch {}
+
+        try {
+          const savedRoom = localStorage.getItem('hitster_master_room_' + m.id);
+          if (savedRoom && this.isFirebaseConfigured() && !this.remoteRoomId()) {
+            this.remoteRoomId.set(savedRoom);
+            this.subscribeToRemoteRoom(savedRoom);
+          }
+        } catch {}
       },
       { allowSignalWrites: true },
     );
+
+    // Si la partida se inició con el botón "Crear Sala", abrir y crear automáticamente la sala remota
+    this.route.queryParams.subscribe((params) => {
+      if (params['createRoom'] === 'true' && this.isFirebaseConfigured() && !this.remoteRoomId()) {
+        setTimeout(() => {
+          this.createRemoteRoom();
+          this.showRemoteRoomModal.set(true);
+        }, 150);
+      }
+    });
   }
 
   @HostListener('document:visibilitychange')
@@ -7249,6 +7778,221 @@ export class HitsterScorerComponent implements OnDestroy {
     this.stopCameraScanner();
     this.stopTimer();
     this.stopItunesAudio();
+    if (this.remoteRoomUnsub) {
+      this.remoteRoomUnsub();
+    }
+  }
+
+  // ==========================================
+  // MÉTODOS DE SALA REMOTA (MASTER)
+  // ==========================================
+
+  getRemotePlayerInfo(playerId: string): RemotePlayerInfo | undefined {
+    return this.remoteRoomDoc()?.players?.find((p) => p.id === playerId);
+  }
+
+  getJoinRoomUrl(): string {
+    const code = this.remoteRoomId();
+    if (!code) return '';
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/match/join?room=${code}`;
+  }
+
+  async openRemoteRoomModal(): Promise<void> {
+    this.showRemoteRoomModal.set(true);
+    if (this.remoteRoomId() && !this.qrCodeDataUrl()) {
+      await this.generateRoomQr();
+    }
+  }
+
+  closeRemoteRoomModal(): void {
+    this.showRemoteRoomModal.set(false);
+  }
+
+  async createRemoteRoom(): Promise<void> {
+    if (!this.isFirebaseConfigured()) return;
+    this.isCreatingRoom.set(true);
+    this.remoteRoomError.set('');
+
+    try {
+      const code = this.remoteRoomService.generateRoomCode();
+      const playersData: RemotePlayerInfo[] = this.match().players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        claimedByUid: null,
+        tokens: this.getAvailableTokens(p.id),
+        timeline: this.getTimelineCardsForPlayer(p.id),
+      }));
+
+      const initialTurnState: RemoteTurnState = {
+        roundNumber: this.viewingRound(),
+        activePlayerId: this.effectiveActiveGuesserId(),
+        status: 'idle',
+        publicTrackInfo: null,
+        activeGuesserSlot: null,
+        slotChallenges: {},
+      };
+
+      await this.remoteRoomService.createOrUpdateRoom(
+        code,
+        this.match(),
+        playersData,
+        initialTurnState
+      );
+
+      this.remoteRoomId.set(code);
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(`hitster_master_room_${this.match().id}`, code);
+      }
+
+      await this.generateRoomQr();
+      this.subscribeToRemoteRoom(code);
+    } catch (err: any) {
+      this.remoteRoomError.set(err?.message || 'Error al crear la sala remota');
+    } finally {
+      this.isCreatingRoom.set(false);
+    }
+  }
+
+  private async generateRoomQr(): Promise<void> {
+    const url = this.getJoinRoomUrl();
+    if (url) {
+      const qr = await generateQrDataUrl(url, { width: 280, margin: 2 });
+      this.qrCodeDataUrl.set(qr);
+    }
+  }
+
+  private subscribeToRemoteRoom(code: string): void {
+    if (this.remoteRoomUnsub) {
+      this.remoteRoomUnsub();
+    }
+    try {
+      this.remoteRoomUnsub = this.remoteRoomService.listenToRoom(code, (doc) => {
+        this.remoteRoomDoc.set(doc);
+
+        if (doc.turn) {
+          // Si el cliente remoto en turno seleccionó una ranura, actualizar Master
+          if (
+            doc.turn.activePlayerId === this.effectiveActiveGuesserId() &&
+            doc.turn.activeGuesserSlot !== undefined &&
+            doc.turn.activeGuesserSlot !== this.activeGuesserSlot()
+          ) {
+            this.activeGuesserSlot.set(doc.turn.activeGuesserSlot);
+          }
+
+          // Si rivales desafiaron desde el móvil, actualizar desafíos en Master
+          if (doc.turn.slotChallenges) {
+            const currentChallenges = this.slotChallenges();
+            const remoteChallenges = doc.turn.slotChallenges;
+            if (JSON.stringify(currentChallenges) !== JSON.stringify(remoteChallenges)) {
+              this.slotChallenges.set(remoteChallenges);
+            }
+          }
+        }
+      });
+    } catch (e) {
+      console.warn('Error subscribing to remote room on Master:', e);
+    }
+  }
+
+  async syncMasterTurnToRemote(secretAudio?: SecretTurnData | null): Promise<void> {
+    const code = this.remoteRoomId();
+    if (!code) return;
+
+    const activeId = this.effectiveActiveGuesserId();
+    const activeRemotePlayer = this.getRemotePlayerInfo(activeId);
+    const allowedUid = activeRemotePlayer?.claimedByUid || '';
+
+    const turnState: RemoteTurnState = {
+      roundNumber: this.viewingRound(),
+      activePlayerId: activeId,
+      status: this.isRevealed()
+        ? 'revealed'
+        : this.activeGuesserSlot() !== null
+        ? 'slot_chosen'
+        : 'playing_song',
+      publicTrackInfo: this.isRevealed() && this.revealedTrack()
+        ? {
+            hasAudio: true,
+            durationSeconds: 30,
+            title: this.revealedTrack()?.title,
+            artist: this.revealedTrack()?.artist,
+            year: this.revealedTrack()?.year,
+            albumArt: this.revealedTrack()?.albumArt,
+          }
+        : {
+            hasAudio: Boolean(this.currentItunesPreviewUrl()),
+            durationSeconds: 30,
+          },
+      activeGuesserSlot: this.activeGuesserSlot(),
+      slotChallenges: this.slotChallenges(),
+      resolutionSummary: this.turnEvaluationSummary()
+        ? {
+            actualYear: this.turnEvaluationSummary()!.actualYear,
+            activePlayerSuccess: this.turnEvaluationSummary()!.activeWon,
+            winnerRivalId: this.turnEvaluationSummary()!.winningRivalId,
+            loserRivalIds: this.turnEvaluationSummary()!.losingRivalIds,
+          }
+        : null,
+    };
+
+    let secretPayload: SecretTurnData | null | undefined = secretAudio;
+    if (secretAudio === undefined && this.currentItunesPreviewUrl()) {
+      secretPayload = {
+        allowedUid,
+        previewUrl: this.currentItunesPreviewUrl(),
+        title: this.revealedTrack()?.title || '',
+        artist: this.revealedTrack()?.artist || '',
+        year: Number(this.revealedTrack()?.year) || 0,
+      };
+    }
+
+    try {
+      await this.remoteRoomService.updateMasterTurnState(code, turnState, secretPayload);
+    } catch (e) {
+      console.warn('Error syncing turn to remote room:', e);
+    }
+  }
+
+  async syncAllPlayersToRemote(): Promise<void> {
+    const code = this.remoteRoomId();
+    if (!code) return;
+
+    const existingDoc = this.remoteRoomDoc();
+    const playersData: RemotePlayerInfo[] = this.match().players.map((p) => {
+      const prevClaimed = existingDoc?.players?.find((ep) => ep.id === p.id)?.claimedByUid || null;
+      return {
+        id: p.id,
+        name: p.name,
+        claimedByUid: prevClaimed,
+        tokens: this.getAvailableTokens(p.id),
+        timeline: this.getTimelineCardsForPlayer(p.id),
+      };
+    });
+
+    try {
+      await this.remoteRoomService.updateRoomPlayers(code, playersData);
+    } catch (e) {
+      console.warn('Error syncing players to remote room:', e);
+    }
+  }
+
+  copyRoomCode(): void {
+    const code = this.remoteRoomId();
+    if (!code) return;
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(code);
+    }
+  }
+
+  copyJoinLink(): void {
+    const url = this.getJoinRoomUrl();
+    if (!url) return;
+    if (navigator?.clipboard) {
+      navigator.clipboard.writeText(url);
+      this.copiedLinkNotice.set(true);
+      setTimeout(() => this.copiedLinkNotice.set(false), 2500);
+    }
   }
 
   private loadSavedMusicSettings(): void {
@@ -7448,6 +8192,11 @@ export class HitsterScorerComponent implements OnDestroy {
       const nextIdx = (nextRound - 1) % players.length;
       const nextPlayer = players[nextIdx] || players[0];
       this.activeGuesserPlayerId.set(nextPlayer.id);
+    }
+
+    if (this.remoteRoomId()) {
+      await this.syncAllPlayersToRemote();
+      await this.syncMasterTurnToRemote(null);
     }
   }
 
@@ -8148,6 +8897,9 @@ export class HitsterScorerComponent implements OnDestroy {
 
   private playItunesAudioStream(url: string): void {
     this.currentItunesPreviewUrl.set(url);
+    if (this.remoteRoomId()) {
+      this.syncMasterTurnToRemote();
+    }
     if (!this.showDjModal()) {
       this.stopItunesAudio();
       return;
@@ -8331,6 +9083,9 @@ export class HitsterScorerComponent implements OnDestroy {
 
     if (this.activeGuesserSlot() === slotIndex) {
       this.activeGuesserSlot.set(null);
+      if (this.remoteRoomId()) {
+        this.syncMasterTurnToRemote();
+      }
       return;
     }
 
@@ -8343,6 +9098,10 @@ export class HitsterScorerComponent implements OnDestroy {
         delete next[slotIndex];
         return next;
       });
+    }
+
+    if (this.remoteRoomId()) {
+      this.syncMasterTurnToRemote();
     }
   }
 
@@ -8368,6 +9127,10 @@ export class HitsterScorerComponent implements OnDestroy {
       [slotIndex]: rivalId,
     }));
     this.closeChallengeModal();
+
+    if (this.remoteRoomId()) {
+      this.syncMasterTurnToRemote();
+    }
   }
 
   removeChallengeFromSlot(slotIndex: number): void {
@@ -8378,6 +9141,10 @@ export class HitsterScorerComponent implements OnDestroy {
       delete next[slotIndex];
       return next;
     });
+
+    if (this.remoteRoomId()) {
+      this.syncMasterTurnToRemote();
+    }
   }
 
   isRivalAlreadyChallenging(rivalId: string): boolean {
@@ -8434,6 +9201,9 @@ export class HitsterScorerComponent implements OnDestroy {
   revealTrackDetails(): void {
     this.isRevealed.set(true);
     this.evaluateTurnPlacementAndChallenges();
+    if (this.remoteRoomId()) {
+      this.syncMasterTurnToRemote(null);
+    }
   }
 
   evaluateTurnPlacementAndChallenges(): void {
@@ -8706,6 +9476,9 @@ export class HitsterScorerComponent implements OnDestroy {
     this.slotChallenges.set({});
     this.challengeModalSlot.set(null);
     this.turnEvaluationSummary.set(null);
+    if (this.remoteRoomId()) {
+      this.syncMasterTurnToRemote(null);
+    }
   }
 
   resetDjTrack(): void {
