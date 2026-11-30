@@ -3,6 +3,7 @@ import {
   inject,
   signal,
   computed,
+  effect,
   OnInit,
   OnDestroy,
   ElementRef,
@@ -19,12 +20,13 @@ import {
 } from '../../core/services/remote-room.service';
 import { GameRegistryService } from '../../core/services/game-registry.service';
 import { HitsterTimelineCard, getValidSlotsForYear } from '../../games/hitster/hitster.engine';
+import { HitsterTimelineComponent } from '../../games/hitster/components/hitster-timeline.component';
 import { Unsubscribe } from 'firebase/firestore';
 
 @Component({
   selector: 'app-hitster-remote-player',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, HitsterTimelineComponent],
   template: `
     <div class="remote-player-page">
       <!-- Elemento de audio invisible para reproducción de audio seguro en el móvil -->
@@ -245,8 +247,12 @@ import { Unsubscribe } from 'firebase/firestore';
                         </button>
                       }
                     } @else {
-                      <div class="no-tokens-notice">
-                        <span>🪙 Sin fichas Hitster disponibles para desafiar en este turno.</span>
+                      <div class="no-tokens-challenge-banner">
+                        <span class="material-symbols-outlined token-ban-icon">toll</span>
+                        <div class="banner-texts">
+                          <strong>Sin fichas Hitster para desafiar</strong>
+                          <p>No tienes fichas disponibles para apostar ni ver la línea de tiempo de tus rivales.</p>
+                        </div>
                       </div>
                     }
                   </div>
@@ -315,391 +321,44 @@ import { Unsubscribe } from 'firebase/firestore';
           }
         </div>
 
-        <!-- VISTA DE LÍNEA DE TIEMPO DEL RIVAL (MODO DESAFÍO) -->
-        @if (showRivalView() && !isMyTurn()) {
-          <div class="dj-modal-timeline-box rival-timeline-box" [style.background-image]="gameTheme()?.gradient">
-            @if (gameTheme()?.bgImageUrl; as bg) {
-              <div class="card-thematic-art" [style.background-image]="'url(' + bg + ')'"></div>
-            }
-            <div class="dj-timeline-meta-row">
-              <div class="dj-timeline-title-left">
-                <span class="material-symbols-outlined timeline-mini-icon">crisis_alert</span>
-                <span class="dj-timeline-title">
-                  Línea de <strong>{{ activePlayer()?.name }}</strong> (Desafío)
-                </span>
-              </div>
-              <div class="dj-timeline-meta-right">
-                <span class="dj-timeline-count-badge">
-                  {{ (activePlayer()?.timeline || []).length }} / {{ targetCards() }} cartas
-                </span>
-                <button
-                  type="button"
-                  class="btn-close-rival-view"
-                  (click)="toggleRivalTimelineView()"
-                  title="Cerrar vista de rival"
-                >
-                  <span class="material-symbols-outlined">close</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Carrusel Horizontal de Cartas del Rival con Ranuras -->
-            <div class="timeline-cards-track dj-timeline-cards-track">
-              @let rCards = activePlayer()?.timeline || [];
-              @let rSlots = getRemainingSlotsForPlayer(rCards.length);
-
-              <div class="timeline-cards-scroll">
-                @if (rCards.length === 0) {
-                  <!-- Ranura 0 inicial si el rival no tiene cartas aún -->
-                  <div
-                    class="timeline-slot-interstice"
-                    [class.slot-active-chosen]="activePlayerSlot() === 0"
-                    [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0, rCards)"
-                  >
-                    @if (activePlayerSlot() === 0) {
-                      <div class="btn-slot-place-song active-placement" title="Posición elegida por el rival">
-                        <span class="material-symbols-outlined">lock</span>
-                        <span class="slot-btn-label">🔒 {{ activePlayer()?.name }}</span>
-                      </div>
-                    } @else if (myChallengedSlot() === 0) {
-                      <button
-                        type="button"
-                        class="btn-slot-challenged"
-                        (click)="cancelMyChallenge()"
-                        title="Tu desafío activo (Toca para retirar)"
-                      >
-                        <span class="challenger-coin">🪙</span>
-                        <span class="challenger-name">Mi Desafío</span>
-                        @if (!isRevealed()) {
-                          <span class="material-symbols-outlined remove-icon">close</span>
-                        }
-                      </button>
-                    } @else {
-                      <button
-                        type="button"
-                        class="btn-slot-challenge"
-                        [disabled]="isSlotChallengedByOther(0) || isRevealed() || (myPlayer()?.tokens || 0) < 1"
-                        (click)="placeChallengeAtSlot(0)"
-                        [title]="getSlotRangeDescription(0, rCards)"
-                      >
-                        <span class="material-symbols-outlined">crisis_alert</span>
-                        <span class="slot-btn-label">🪙 Desafiar</span>
-                      </button>
-                    }
-                    @if (isRevealed()) {
-                      @if (isSlotCorrect(0, rCards)) {
-                        <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                      } @else if (myChallengedSlot() === 0) {
-                        <span class="slot-result-badge fail-badge">✗ Falló</span>
-                      }
-                    }
-                  </div>
-                }
-
-                @for (card of rCards; track card.id; let idx = $index) {
-                  <!-- Ranura 0 antes de la primera carta -->
-                  @if (idx === 0) {
-                    <div
-                      class="timeline-slot-interstice"
-                      [class.slot-active-chosen]="activePlayerSlot() === 0"
-                      [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0, rCards)"
-                    >
-                      @if (activePlayerSlot() === 0) {
-                        <div class="btn-slot-place-song active-placement" title="Posición elegida por el rival">
-                          <span class="material-symbols-outlined">lock</span>
-                          <span class="slot-btn-label">🔒 {{ activePlayer()?.name }}</span>
-                        </div>
-                      } @else if (myChallengedSlot() === 0) {
-                        <button
-                          type="button"
-                          class="btn-slot-challenged"
-                          (click)="cancelMyChallenge()"
-                          title="Tu desafío activo (Toca para retirar)"
-                        >
-                          <span class="challenger-coin">🪙</span>
-                          <span class="challenger-name">Mi Desafío</span>
-                          @if (!isRevealed()) {
-                            <span class="material-symbols-outlined remove-icon">close</span>
-                          }
-                        </button>
-                      } @else {
-                        <button
-                          type="button"
-                          class="btn-slot-challenge"
-                          [disabled]="isSlotChallengedByOther(0) || isRevealed() || (myPlayer()?.tokens || 0) < 1"
-                          (click)="placeChallengeAtSlot(0)"
-                          [title]="getSlotRangeDescription(0, rCards)"
-                        >
-                          <span class="material-symbols-outlined">crisis_alert</span>
-                          <span class="slot-btn-label">🪙 Desafiar</span>
-                        </button>
-                      }
-                      @if (isRevealed()) {
-                        @if (isSlotCorrect(0, rCards)) {
-                          <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                        } @else if (myChallengedSlot() === 0) {
-                          <span class="slot-result-badge fail-badge">✗ Falló</span>
-                        }
-                      }
-                    </div>
-                  }
-
-                  <!-- Carta Hitster del rival -->
-                  <div class="hitster-card-item">
-                    <div class="card-vinyl-rim"></div>
-                    <div class="card-content-wrap">
-                      <div class="card-badge-row">
-                        <span class="card-num-pill">
-                          {{ card.cardId ? '#' + card.cardId : (idx + 1) + 'ª' }}
-                        </span>
-                        @if (card.appleMusicUrl || card.spotifyUrl) {
-                          <span class="card-has-audio-dot" title="Audio disponible">▶</span>
-                        }
-                      </div>
-                      <div class="card-year-highlight">
-                        {{ card.year }}
-                      </div>
-                      @if (card.title || card.artist) {
-                        <div class="card-text-group">
-                          @if (card.title) {
-                            <strong class="card-song-title" [title]="card.title">{{ card.title }}</strong>
-                          }
-                          @if (card.artist) {
-                            <span class="card-song-artist" [title]="card.artist">{{ card.artist }}</span>
-                          }
-                        </div>
-                      }
-                    </div>
-                  </div>
-
-                  <!-- Ranura posterior (idx + 1) -->
-                  @let sIdx = idx + 1;
-                  <div
-                    class="timeline-slot-interstice"
-                    [class.slot-active-chosen]="activePlayerSlot() === sIdx"
-                    [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(sIdx, rCards)"
-                  >
-                    @if (activePlayerSlot() === sIdx) {
-                      <div class="btn-slot-place-song active-placement" title="Posición elegida por el rival">
-                        <span class="material-symbols-outlined">lock</span>
-                        <span class="slot-btn-label">🔒 {{ activePlayer()?.name }}</span>
-                      </div>
-                    } @else if (myChallengedSlot() === sIdx) {
-                      <button
-                        type="button"
-                        class="btn-slot-challenged"
-                        (click)="cancelMyChallenge()"
-                        title="Tu desafío activo (Toca para retirar)"
-                      >
-                        <span class="challenger-coin">🪙</span>
-                        <span class="challenger-name">Mi Desafío</span>
-                        @if (!isRevealed()) {
-                          <span class="material-symbols-outlined remove-icon">close</span>
-                        }
-                      </button>
-                    } @else {
-                      <button
-                        type="button"
-                        class="btn-slot-challenge"
-                        [disabled]="isSlotChallengedByOther(sIdx) || isRevealed() || (myPlayer()?.tokens || 0) < 1"
-                        (click)="placeChallengeAtSlot(sIdx)"
-                        [title]="getSlotRangeDescription(sIdx, rCards)"
-                      >
-                        <span class="material-symbols-outlined">crisis_alert</span>
-                        <span class="slot-btn-label">🪙 Desafiar</span>
-                      </button>
-                    }
-                    @if (isRevealed()) {
-                      @if (isSlotCorrect(sIdx, rCards)) {
-                        <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                      } @else if (myChallengedSlot() === sIdx) {
-                        <span class="slot-result-badge fail-badge">✗ Falló</span>
-                      }
-                    }
-                  </div>
-                }
-
-                @for (slot of rSlots; track slot) {
-                  <div class="hitster-card-slot-placeholder" title="Ranura {{ slot }}ª pendiente">
-                    <span class="slot-badge">{{ slot }}ª</span>
-                    <span class="slot-add-icon material-symbols-outlined">music_note</span>
-                    <span class="slot-hint">Pendiente</span>
-                  </div>
-                }
-              </div>
-            </div>
-          </div>
+        <!-- VISTA DE LÍNEA DE TIEMPO DEL RIVAL (MODO DESAFÍO - SOLO SI TIENE FICHAS) -->
+        @if (showRivalView() && !isMyTurn() && myTokens() > 0) {
+          <app-hitster-timeline
+            [cards]="activePlayer()?.timeline || []"
+            [targetCards]="targetCards()"
+            [playerName]="activePlayer()?.name || ''"
+            title="Desafío Hitster"
+            titleIcon="crisis_alert"
+            mode="challenge-rival"
+            [activeSlot]="activePlayerSlot()"
+            [myChallengedSlot]="myChallengedSlot()"
+            [slotChallenges]="getMappedRivalChallenges()"
+            [canChallenge]="myTokens() > 0"
+            [isRevealed]="isRevealed()"
+            [revealedYear]="room()?.turn?.publicTrackInfo?.year || null"
+            [showCloseButton]="true"
+            [themeGradient]="gameTheme()?.gradient"
+            [themeBgUrl]="gameTheme()?.bgImageUrl"
+            (challengeSlot)="placeChallengeAtSlot($event)"
+            (cancelChallenge)="cancelMyChallenge()"
+            (close)="toggleRivalTimelineView()"
+          />
         }
 
-        <!-- MI LÍNEA DE TIEMPO (VISTA PRINCIPAL CON ESTILO DEL MODAL DJ) -->
-        <section class="dj-modal-timeline-box" [style.background-image]="gameTheme()?.gradient">
-          @if (gameTheme()?.bgImageUrl; as bg) {
-            <div class="card-thematic-art" [style.background-image]="'url(' + bg + ')'"></div>
-          }
-          <div class="dj-timeline-meta-row">
-            <div class="dj-timeline-title-left">
-              <span class="material-symbols-outlined timeline-mini-icon">view_timeline</span>
-              <span class="dj-timeline-title">
-                Mi Línea de Tiempo (<strong>{{ myPlayer()?.name }}</strong>)
-              </span>
-            </div>
-            <div class="dj-timeline-meta-right">
-              <span class="dj-timeline-count-badge">
-                {{ myTimeline().length }} / {{ targetCards() }} cartas
-              </span>
-            </div>
-          </div>
-
-          <!-- Carrusel / Riel Horizontal de Cartas de Hitster -->
-          <div class="timeline-cards-track dj-timeline-cards-track">
-            @let myCards = myTimeline();
-            @let mySlots = getRemainingSlotsForPlayer(myCards.length);
-
-            <div class="timeline-cards-scroll">
-              @if (myCards.length === 0) {
-                <!-- Ranura 0 inicial si no hay cartas aún -->
-                <div
-                  class="timeline-slot-interstice"
-                  [class.slot-active-chosen]="selectedSlot() === 0"
-                  [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0, myCards)"
-                >
-                  @if (isMyTurn() && !isRevealed()) {
-                    <button
-                      type="button"
-                      class="btn-slot-place-song"
-                      [class.active-placement]="selectedSlot() === 0"
-                      (click)="selectMySlot(0)"
-                      [title]="getSlotRangeDescription(0, myCards)"
-                    >
-                      <span class="material-symbols-outlined">
-                        {{ selectedSlot() === 0 ? 'check_circle' : 'playlist_add' }}
-                      </span>
-                      <span class="slot-btn-label">
-                        {{ selectedSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
-                      </span>
-                    </button>
-                  }
-                  @if (isRevealed() && isMyTurn()) {
-                    @if (isSlotCorrect(0, myCards)) {
-                      <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                    } @else if (selectedSlot() === 0) {
-                      <span class="slot-result-badge fail-badge">✗ Falló</span>
-                    }
-                  }
-                </div>
-              }
-
-              @for (card of myCards; track card.id; let cIdx = $index) {
-                <!-- RANURA 0: Antes de la primera carta -->
-                @if (cIdx === 0) {
-                  <div
-                    class="timeline-slot-interstice"
-                    [class.slot-active-chosen]="selectedSlot() === 0"
-                    [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0, myCards)"
-                  >
-                    @if (isMyTurn() && !isRevealed()) {
-                      <button
-                        type="button"
-                        class="btn-slot-place-song"
-                        [class.active-placement]="selectedSlot() === 0"
-                        (click)="selectMySlot(0)"
-                        [title]="getSlotRangeDescription(0, myCards)"
-                      >
-                        <span class="material-symbols-outlined">
-                          {{ selectedSlot() === 0 ? 'check_circle' : 'playlist_add' }}
-                        </span>
-                        <span class="slot-btn-label">
-                          {{ selectedSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
-                        </span>
-                      </button>
-                    }
-                    @if (isRevealed() && isMyTurn()) {
-                      @if (isSlotCorrect(0, myCards)) {
-                        <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                      } @else if (selectedSlot() === 0) {
-                        <span class="slot-result-badge fail-badge">✗ Falló</span>
-                      }
-                    }
-                  </div>
-                }
-
-                <!-- Carta Hitster de mi línea de tiempo -->
-                <div
-                  class="hitster-card-item"
-                  [title]="(card.title || 'Canción') + ' - ' + (card.artist || '') + ' (' + card.year + ')'"
-                >
-                  <div class="card-vinyl-rim"></div>
-                  <div class="card-content-wrap">
-                    <div class="card-badge-row">
-                      <span class="card-num-pill">
-                        {{ card.cardId ? '#' + card.cardId : (cIdx + 1) + 'ª' }}
-                      </span>
-                      @if (card.appleMusicUrl || card.spotifyUrl) {
-                        <span class="card-has-audio-dot" title="Audio disponible">▶</span>
-                      }
-                    </div>
-                    <div class="card-year-highlight">
-                      {{ card.year }}
-                    </div>
-                    @if (card.title || card.artist) {
-                      <div class="card-text-group">
-                        @if (card.title) {
-                          <strong class="card-song-title" [title]="card.title">{{ card.title }}</strong>
-                        }
-                        @if (card.artist) {
-                          <span class="card-song-artist" [title]="card.artist">{{ card.artist }}</span>
-                        }
-                      </div>
-                    }
-                  </div>
-                </div>
-
-                <!-- RANURA cIdx + 1: Entre cartas o después de la última carta -->
-                <div
-                  class="timeline-slot-interstice"
-                  [class.slot-active-chosen]="selectedSlot() === cIdx + 1"
-                  [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(cIdx + 1, myCards)"
-                >
-                  @if (isMyTurn() && !isRevealed()) {
-                    <button
-                      type="button"
-                      class="btn-slot-place-song"
-                      [class.active-placement]="selectedSlot() === cIdx + 1"
-                      (click)="selectMySlot(cIdx + 1)"
-                      [title]="getSlotRangeDescription(cIdx + 1, myCards)"
-                    >
-                      <span class="material-symbols-outlined">
-                        {{ selectedSlot() === cIdx + 1 ? 'check_circle' : 'playlist_add' }}
-                      </span>
-                      <span class="slot-btn-label">
-                        {{ selectedSlot() === cIdx + 1 ? '✓ Mi Posición' : 'Colocar' }}
-                      </span>
-                    </button>
-                  }
-                  @if (isRevealed() && isMyTurn()) {
-                    @if (isSlotCorrect(cIdx + 1, myCards)) {
-                      <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                    } @else if (selectedSlot() === cIdx + 1) {
-                      <span class="slot-result-badge fail-badge">✗ Falló</span>
-                    }
-                  }
-                </div>
-              }
-
-              <!-- Ranuras pendientes para completar la meta de cartas -->
-              @for (slot of mySlots; track slot) {
-                <div
-                  class="hitster-card-slot-placeholder"
-                  title="Ranura {{ slot }}ª pendiente"
-                >
-                  <span class="slot-badge">{{ slot }}ª</span>
-                  <span class="slot-add-icon material-symbols-outlined">music_note</span>
-                  <span class="slot-hint">Pendiente</span>
-                </div>
-              }
-            </div>
-          </div>
-        </section>
+        <!-- MI LÍNEA DE TIEMPO (VISTA PRINCIPAL CON COMPONENTE UNIFICADO) -->
+        <app-hitster-timeline
+          [cards]="myTimeline()"
+          [targetCards]="targetCards()"
+          [playerName]="myPlayer()?.name || ''"
+          mode="my-timeline"
+          [isMyTurn]="isMyTurn()"
+          [activeSlot]="selectedSlot()"
+          [isRevealed]="isRevealed()"
+          [revealedYear]="room()?.turn?.publicTrackInfo?.year || null"
+          [themeGradient]="gameTheme()?.gradient"
+          [themeBgUrl]="gameTheme()?.bgImageUrl"
+          (selectSlot)="selectMySlot($event)"
+        />
       }
     </div>
   `,
@@ -1135,441 +794,42 @@ import { Unsubscribe } from 'firebase/firestore';
       opacity: 0.6;
     }
 
-    /* DJ Modal Timeline Box */
-    .dj-modal-timeline-box {
-      background: var(--color-surface);
-      border: 1px solid rgba(236, 72, 153, 0.35);
+    .no-tokens-challenge-banner {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      padding: var(--space-md);
       border-radius: var(--radius-lg);
-      padding: 12px 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-      max-width: 100%;
-      min-width: 0;
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px dashed rgba(239, 68, 68, 0.35);
+      color: var(--color-text-primary);
       box-sizing: border-box;
-    }
-
-    :host-context([data-theme='light']) .dj-modal-timeline-box {
-      background: #fdf2f8;
-      border-color: rgba(236, 72, 153, 0.4);
-    }
-
-    .dj-modal-timeline-box.rival-timeline-box {
-      border-color: rgba(239, 68, 68, 0.4);
-    }
-
-    .dj-timeline-meta-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 6px;
-    }
-
-    .dj-timeline-title-left {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .timeline-mini-icon {
-      font-size: 20px;
-      color: #ec4899;
-    }
-
-    .dj-timeline-title {
-      font-size: 14px;
-      font-weight: 700;
-      color: var(--color-text-primary);
-    }
-
-    .dj-timeline-title strong {
-      color: #ec4899;
-    }
-
-    .dj-timeline-meta-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .dj-timeline-count-badge {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--color-text-secondary);
-      background: var(--color-surface-container);
-      padding: 3px 10px;
-      border-radius: var(--radius-full);
-      border: 1px solid var(--color-border-subtle);
-    }
-
-    .btn-close-rival-view {
-      background: transparent;
-      border: none;
-      color: var(--color-text-secondary);
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      padding: 2px;
-      border-radius: var(--radius-sm);
-    }
-
-    .btn-close-rival-view:hover {
-      color: var(--color-text-primary);
-    }
-
-    /* Riel horizontal con scroll suave */
-    .dj-timeline-cards-track {
       width: 100%;
-      overflow-x: auto;
-      overflow-y: hidden;
-      padding-top: 4px;
-      padding-bottom: 8px;
-      -webkit-overflow-scrolling: touch;
     }
 
-    .timeline-cards-scroll {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: max-content;
-      padding: 4px 2px;
-    }
-
-    /* Ranura Intersticial */
-    .timeline-slot-interstice {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      min-width: 90px;
-      max-width: 96px;
-      min-height: 136px;
-      height: 136px;
-      padding: 6px 4px;
-      border-radius: var(--radius-md);
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px dashed rgba(255, 255, 255, 0.15);
-      transition: all 0.2s ease;
+    .token-ban-icon {
+      font-size: 32px;
+      color: #ef4444;
       flex-shrink: 0;
-      box-sizing: border-box;
     }
 
-    :host-context([data-theme='light']) .timeline-slot-interstice {
-      background: rgba(0, 0, 0, 0.02);
-      border-color: rgba(0, 0, 0, 0.12);
-    }
-
-    .timeline-slot-interstice.slot-active-chosen {
-      background: rgba(6, 182, 212, 0.12);
-      border: 2px solid #06b6d4;
-      box-shadow: 0 0 12px rgba(6, 182, 212, 0.35);
-    }
-
-    .timeline-slot-interstice.slot-revealed-correct {
-      background: rgba(16, 185, 129, 0.15);
-      border: 2px solid #10b981;
-      box-shadow: 0 0 14px rgba(16, 185, 129, 0.45);
-    }
-
-    /* Botón Colocar Canción */
-    .btn-slot-place-song {
-      width: 100%;
-      min-height: 42px;
-      border-radius: var(--radius-sm);
-      border: 1px solid var(--color-border-subtle);
-      background: var(--color-surface);
-      color: var(--color-text-primary);
-      font-size: 11px;
-      font-weight: 700;
+    .banner-texts {
       display: flex;
       flex-direction: column;
-      align-items: center;
-      justify-content: center;
       gap: 2px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      padding: 4px 2px;
+      text-align: left;
     }
 
-    .btn-slot-place-song .material-symbols-outlined {
-      font-size: 18px;
-      color: #06b6d4;
-    }
-
-    .btn-slot-place-song:hover:not(:disabled) {
-      border-color: #06b6d4;
-      transform: translateY(-1px);
-    }
-
-    .btn-slot-place-song.active-placement {
-      background: #06b6d4;
-      border-color: #06b6d4;
-      color: #ffffff;
-      box-shadow: 0 2px 8px rgba(6, 182, 212, 0.4);
+    .banner-texts strong {
+      font-size: 13px;
+      color: #ef4444;
       font-weight: 800;
     }
 
-    .btn-slot-place-song.active-placement .material-symbols-outlined {
-      color: #ffffff;
-    }
-
-    /* Botones de Desafío */
-    .btn-slot-challenge {
-      width: 100%;
-      min-height: 36px;
-      border-radius: var(--radius-sm);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      background: rgba(245, 158, 11, 0.12);
-      color: #f59e0b;
-      font-size: 10px;
-      font-weight: 800;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 2px;
-      cursor: pointer;
-      transition: all 0.2s ease;
-      padding: 4px 2px;
-    }
-
-    .btn-slot-challenge .material-symbols-outlined {
-      font-size: 16px;
-    }
-
-    .btn-slot-challenge:hover:not(:disabled) {
-      background: rgba(245, 158, 11, 0.25);
-      border-color: #f59e0b;
-      transform: translateY(-1px);
-    }
-
-    .btn-slot-challenge:disabled {
-      opacity: 0.3;
-      cursor: not-allowed;
-      border-color: transparent;
-      background: transparent;
-      color: var(--color-text-secondary);
-    }
-
-    .btn-slot-challenged {
-      width: 100%;
-      min-height: 36px;
-      border-radius: var(--radius-sm);
-      border: 1px solid #f59e0b;
-      background: #f59e0b;
-      color: #000000;
-      font-size: 10px;
-      font-weight: 800;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 3px;
-      cursor: pointer;
-      padding: 2px 4px;
-      box-shadow: 0 2px 6px rgba(245, 158, 11, 0.35);
-    }
-
-    .btn-slot-challenged .remove-icon {
+    .banner-texts p {
+      margin: 0;
       font-size: 12px;
-      opacity: 0.7;
-    }
-
-    .challenger-coin {
-      font-size: 12px;
-    }
-
-    .challenger-name {
-      max-width: 54px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    /* Badges de resultado */
-    .slot-result-badge {
-      font-size: 9px;
-      font-weight: 800;
-      padding: 2px 4px;
-      border-radius: var(--radius-sm);
-      text-align: center;
-      width: 100%;
-    }
-
-    .slot-result-badge.correct-badge {
-      background: #10b981;
-      color: #ffffff;
-    }
-
-    .slot-result-badge.fail-badge {
-      background: #ef4444;
-      color: #ffffff;
-    }
-
-    /* Tarjeta Hitster (hitster-card-item) */
-    .hitster-card-item {
-      width: 130px;
-      min-width: 130px;
-      min-height: 136px;
-      height: 136px;
-      background: radial-gradient(circle at 50% 0%, #1f1f2e 0%, #12121a 100%);
-      border: 2px solid #ec4899;
-      border-radius: var(--radius-lg);
-      padding: 8px 10px;
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      overflow: hidden;
-      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.25);
-      transition: transform 0.15s ease, box-shadow 0.15s ease;
-      flex-shrink: 0;
-      box-sizing: border-box;
-    }
-
-    :host-context([data-theme='light']) .hitster-card-item {
-      background: radial-gradient(circle at 50% 0%, #ffffff 0%, #f4f4f8 100%);
-      border-color: #ec4899;
-      box-shadow: 0 4px 12px rgba(236, 72, 153, 0.15);
-    }
-
-    .card-vinyl-rim {
-      position: absolute;
-      top: -24px;
-      right: -24px;
-      width: 60px;
-      height: 60px;
-      border-radius: 50%;
-      border: 1px dashed rgba(236, 72, 153, 0.25);
-      pointer-events: none;
-    }
-
-    .card-content-wrap {
-      display: flex;
-      flex-direction: column;
-      height: 100%;
-      justify-content: space-between;
-      gap: 2px;
-      position: relative;
-      z-index: 1;
-      box-sizing: border-box;
-    }
-
-    .card-badge-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-    }
-
-    .card-num-pill {
-      font-size: 9px;
-      font-weight: 800;
-      color: #8b5cf6;
-      background: rgba(139, 92, 246, 0.15);
-      padding: 1px 5px;
-      border-radius: var(--radius-sm);
-    }
-
-    .card-has-audio-dot {
-      font-size: 8px;
-      color: #10b981;
-    }
-
-    .card-year-highlight {
-      font-size: 24px;
-      font-weight: 900;
-      line-height: 1;
-      color: #ffffff;
-      text-shadow: 0 2px 8px rgba(236, 72, 153, 0.6);
-      text-align: center;
-      margin: 2px 0;
-      letter-spacing: -0.5px;
-    }
-
-    :host-context([data-theme='light']) .card-year-highlight {
-      color: #ec4899;
-      text-shadow: none;
-    }
-
-    .card-text-group {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      text-align: center;
-      width: 100%;
-    }
-
-    .card-song-title {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--color-text-primary);
-      display: -webkit-box;
-      -webkit-line-clamp: 2;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      line-height: 1.25;
-      text-align: center;
-      word-break: break-word;
-    }
-
-    .card-song-artist {
-      font-size: 10px;
       color: var(--color-text-secondary);
-      display: -webkit-box;
-      -webkit-line-clamp: 1;
-      -webkit-box-orient: vertical;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      line-height: 1.2;
-      text-align: center;
-      word-break: break-word;
-    }
-
-    /* Ranura pendiente (hitster-card-slot-placeholder) */
-    .hitster-card-slot-placeholder {
-      width: 90px;
-      min-width: 90px;
-      height: 136px;
-      border: 2px dashed rgba(236, 72, 153, 0.35);
-      border-radius: var(--radius-lg);
-      background: rgba(236, 72, 153, 0.04);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 4px;
-      flex-shrink: 0;
-      box-sizing: border-box;
-      transition: all 0.15s ease;
-      padding: 6px;
-    }
-
-    :host-context([data-theme='light']) .hitster-card-slot-placeholder {
-      border-color: rgba(236, 72, 153, 0.4);
-      background: rgba(236, 72, 153, 0.05);
-    }
-
-    .slot-badge {
-      font-size: 10px;
-      font-weight: 800;
-      color: #8b5cf6;
-      background: rgba(139, 92, 246, 0.15);
-      padding: 2px 6px;
-      border-radius: var(--radius-sm);
-    }
-
-    .slot-add-icon {
-      font-size: 22px;
-      color: rgba(236, 72, 153, 0.5);
-    }
-
-    .slot-hint {
-      font-size: 10px;
-      color: var(--color-text-secondary);
-      font-weight: 600;
     }
 
     .loading-state-card, .not-found-card {
@@ -1733,6 +993,15 @@ export class HitsterRemotePlayerComponent implements OnInit, OnDestroy {
   private roomUnsub?: Unsubscribe;
   private secretUnsub?: Unsubscribe;
 
+  constructor() {
+    effect(() => {
+      // Si el jugador se queda sin fichas, cerrar automáticamente la vista de rival
+      if (this.myTokens() <= 0 && this.showRivalView()) {
+        this.showRivalView.set(false);
+      }
+    });
+  }
+
   ngOnInit(): void {
     this.route.params.subscribe((params) => {
       const code = params['roomId'];
@@ -1849,7 +1118,24 @@ export class HitsterRemotePlayerComponent implements OnInit, OnDestroy {
 
   // Desafíos
   toggleRivalTimelineView(): void {
+    if (this.myTokens() <= 0) {
+      this.showRivalView.set(false);
+      return;
+    }
     this.showRivalView.update((v) => !v);
+  }
+
+  getMappedRivalChallenges(): Record<number, string> {
+    const r = this.room();
+    if (!r || !r.turn?.slotChallenges) return {};
+    const result: Record<number, string> = {};
+    for (const [slotStr, rivalId] of Object.entries(r.turn.slotChallenges)) {
+      if (rivalId !== this.myPlayer()?.id) {
+        const rivalPlayer = r.players.find((p) => p.id === rivalId);
+        result[Number(slotStr)] = rivalPlayer?.name || 'Rival';
+      }
+    }
+    return result;
   }
 
   isSlotChallengedByOther(slotIdx: number): boolean {

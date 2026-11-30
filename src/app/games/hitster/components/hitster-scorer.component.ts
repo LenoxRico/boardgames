@@ -33,6 +33,7 @@ import {
   drawRandomCardFromDeck,
   getValidSlotsForYear,
 } from '../hitster.engine';
+import { HitsterTimelineComponent } from './hitster-timeline.component';
 import { HITSTER_RULES } from '../hitster.rules';
 import {
   RemoteRoomService,
@@ -57,7 +58,7 @@ interface RevealedTrackDetails {
 @Component({
   selector: 'app-hitster-scorer',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, HitsterTimelineComponent],
   template: `
     <div class="scorer-container">
       <!-- Elemento de audio invisible para reproducción directa de iTunes / Apple Music -->
@@ -1151,297 +1152,26 @@ interface RevealedTrackDetails {
 
                     <!-- Línea de Tiempo del Jugador en Turno (Arriba de Información Oculta) -->
                     @if (effectiveActiveGuesserId()) {
-                      <div class="dj-modal-timeline-box">
-                        <div class="dj-timeline-meta-row">
-                          <div class="dj-timeline-title-left">
-                            <span class="material-symbols-outlined timeline-mini-icon"
-                              >view_timeline</span
-                            >
-                            <span class="dj-timeline-title">
-                              Línea de Tiempo de <strong>{{ activeGuesserName() }}</strong>
-                            </span>
-                          </div>
-                          <div class="dj-timeline-meta-right">
-                            <span class="dj-timeline-count-badge">
-                              {{ getTimelineCardsForPlayer(effectiveActiveGuesserId()).length }} /
-                              {{ targetCards() }} cartas
-                            </span>
-                            <button
-                              type="button"
-                              class="btn-quick-add-card"
-                              (click)="openAddCardModal(effectiveActiveGuesserId())"
-                              title="Añadir carta manualmente a la línea de tiempo de {{
-                                activeGuesserName()
-                              }}"
-                            >
-                              <span class="material-symbols-outlined">add</span>
-                              <span>Añadir</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <!-- Carrusel / Riel Horizontal de Cartas de Hitster con Ranuras de Colocación y Desafío -->
-                        <div class="timeline-cards-track dj-timeline-cards-track">
-                          @let pCards = getTimelineCardsForPlayer(effectiveActiveGuesserId());
-                          @let pSlots = getRemainingSlotsForPlayer(effectiveActiveGuesserId());
-
-                          <div class="timeline-cards-scroll">
-                            @if (pCards.length === 0) {
-                              <!-- Ranura 0 inicial si no hay cartas aún -->
-                              <div
-                                class="timeline-slot-interstice"
-                                [class.slot-active-chosen]="activeGuesserSlot() === 0"
-                                [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0)"
-                              >
-                                <button
-                                  type="button"
-                                  class="btn-slot-place-song"
-                                  [class.active-placement]="activeGuesserSlot() === 0"
-                                  [disabled]="isRevealed()"
-                                  (click)="selectSlotForActiveGuesser(0)"
-                                  [title]="getSlotRangeDescription(0, pCards)"
-                                >
-                                  <span class="material-symbols-outlined">
-                                    {{
-                                      activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add'
-                                    }}
-                                  </span>
-                                  <span class="slot-btn-label">
-                                    {{ activeGuesserSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
-                                  </span>
-                                </button>
-                                @if (isRevealed()) {
-                                  @if (isSlotCorrect(0)) {
-                                    <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                                  } @else if (activeGuesserSlot() === 0) {
-                                    <span class="slot-result-badge fail-badge">✗ Falló</span>
-                                  }
-                                }
-                              </div>
-                            }
-
-                            @for (card of pCards; track card.id; let cIdx = $index) {
-                              <!-- RANURA 0: Antes de la primera carta -->
-                              @if (cIdx === 0) {
-                                <div
-                                  class="timeline-slot-interstice"
-                                  [class.slot-active-chosen]="activeGuesserSlot() === 0"
-                                  [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(0)"
-                                >
-                                  <!-- Botón 1: Colocar Canción (Jugador en Turno) -->
-                                  <button
-                                    type="button"
-                                    class="btn-slot-place-song"
-                                    [class.active-placement]="activeGuesserSlot() === 0"
-                                    [disabled]="isRevealed()"
-                                    (click)="selectSlotForActiveGuesser(0)"
-                                    [title]="getSlotRangeDescription(0, pCards)"
-                                  >
-                                    <span class="material-symbols-outlined">
-                                      {{
-                                        activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add'
-                                      }}
-                                    </span>
-                                    <span class="slot-btn-label">
-                                      {{ activeGuesserSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
-                                    </span>
-                                  </button>
-
-                                  <!-- Botón 2: Desafío Hitster (Rivales) -->
-                                  @if (slotChallenges()[0]; as chId0) {
-                                    <button
-                                      type="button"
-                                      class="btn-slot-challenged"
-                                      [disabled]="isRevealed()"
-                                      (click)="removeChallengeFromSlot(0)"
-                                      [title]="
-                                        'Desafío de ' +
-                                        getPlayerName(chId0) +
-                                        ' (Toca para retirar)'
-                                      "
-                                    >
-                                      <span class="challenger-coin">🪙</span>
-                                      <span class="challenger-name">{{
-                                        getPlayerName(chId0)
-                                      }}</span>
-                                      @if (!isRevealed()) {
-                                        <span class="material-symbols-outlined remove-icon"
-                                          >close</span
-                                        >
-                                      }
-                                    </button>
-                                  } @else {
-                                    <button
-                                      type="button"
-                                      class="btn-slot-challenge"
-                                      [disabled]="isChallengeDisabledForSlot(0)"
-                                      (click)="openChallengeModalForSlot(0)"
-                                      [title]="getChallengeTooltip(0)"
-                                    >
-                                      <span class="material-symbols-outlined">crisis_alert</span>
-                                      <span class="slot-btn-label">🪙 Desafiar</span>
-                                    </button>
-                                  }
-
-                                  <!-- Badge de resultado tras revelar -->
-                                  @if (isRevealed()) {
-                                    @if (isSlotCorrect(0)) {
-                                      <span class="slot-result-badge correct-badge"
-                                        >✓ Correcto</span
-                                      >
-                                    } @else if (activeGuesserSlot() === 0) {
-                                      <span class="slot-result-badge fail-badge">✗ Falló</span>
-                                    }
-                                  }
-                                </div>
-                              }
-
-                              <!-- Carta revelada de la línea de tiempo -->
-                              <div
-                                class="hitster-card-item"
-                                (click)="openEditCardModal(effectiveActiveGuesserId(), card)"
-                                [title]="
-                                  card.title +
-                                  ' - ' +
-                                  card.artist +
-                                  ' (' +
-                                  card.year +
-                                  ') • Toca para ver o editar'
-                                "
-                              >
-                                <div class="card-vinyl-rim"></div>
-                                <div class="card-content-wrap">
-                                  <div class="card-badge-row">
-                                    <span class="card-num-pill">
-                                      {{ card.cardId ? '#' + card.cardId : cIdx + 1 + 'ª' }}
-                                    </span>
-                                    @if (card.appleMusicUrl || card.spotifyUrl) {
-                                      <span class="card-has-audio-dot" title="Audio disponible"
-                                        >▶</span
-                                      >
-                                    }
-                                  </div>
-                                  <div class="card-year-highlight">
-                                    {{ card.year }}
-                                  </div>
-                                  @if (card.title || card.artist) {
-                                    <div class="card-text-group">
-                                      @if (card.title) {
-                                        <strong class="card-song-title" [title]="card.title">{{
-                                          card.title
-                                        }}</strong>
-                                      }
-                                      @if (card.artist) {
-                                        <span class="card-song-artist" [title]="card.artist">{{
-                                          card.artist
-                                        }}</span>
-                                      }
-                                    </div>
-                                  }
-                                </div>
-                              </div>
-
-                              <!-- RANURA cIdx + 1: Entre cartas o después de la última carta -->
-                              <div
-                                class="timeline-slot-interstice"
-                                [class.slot-active-chosen]="activeGuesserSlot() === cIdx + 1"
-                                [class.slot-revealed-correct]="
-                                  isRevealed() && isSlotCorrect(cIdx + 1)
-                                "
-                              >
-                                <!-- Botón 1: Colocar Canción (Jugador en Turno) -->
-                                <button
-                                  type="button"
-                                  class="btn-slot-place-song"
-                                  [class.active-placement]="activeGuesserSlot() === cIdx + 1"
-                                  [disabled]="isRevealed()"
-                                  (click)="selectSlotForActiveGuesser(cIdx + 1)"
-                                  [title]="getSlotRangeDescription(cIdx + 1, pCards)"
-                                >
-                                  <span class="material-symbols-outlined">
-                                    {{
-                                      activeGuesserSlot() === cIdx + 1
-                                        ? 'check_circle'
-                                        : 'playlist_add'
-                                    }}
-                                  </span>
-                                  <span class="slot-btn-label">
-                                    {{
-                                      activeGuesserSlot() === cIdx + 1 ? '✓ Mi Posición' : 'Colocar'
-                                    }}
-                                  </span>
-                                </button>
-
-                                <!-- Botón 2: Desafío Hitster (Rivales) -->
-                                @if (slotChallenges()[cIdx + 1]; as chIdNext) {
-                                  <button
-                                    type="button"
-                                    class="btn-slot-challenged"
-                                    [disabled]="isRevealed()"
-                                    (click)="removeChallengeFromSlot(cIdx + 1)"
-                                    [title]="
-                                      'Desafío de ' +
-                                      getPlayerName(chIdNext) +
-                                      ' (Toca para retirar)'
-                                    "
-                                  >
-                                    <span class="challenger-coin">🪙</span>
-                                    <span class="challenger-name">{{
-                                      getPlayerName(chIdNext)
-                                    }}</span>
-                                    @if (!isRevealed()) {
-                                      <span class="material-symbols-outlined remove-icon"
-                                        >close</span
-                                      >
-                                    }
-                                  </button>
-                                } @else {
-                                  <button
-                                    type="button"
-                                    class="btn-slot-challenge"
-                                    [disabled]="isChallengeDisabledForSlot(cIdx + 1)"
-                                    (click)="openChallengeModalForSlot(cIdx + 1)"
-                                    [title]="getChallengeTooltip(cIdx + 1)"
-                                  >
-                                    <span class="material-symbols-outlined">crisis_alert</span>
-                                    <span class="slot-btn-label">🪙 Desafiar</span>
-                                  </button>
-                                }
-
-                                <!-- Badge de resultado tras revelar -->
-                                @if (isRevealed()) {
-                                  @if (isSlotCorrect(cIdx + 1)) {
-                                    <span class="slot-result-badge correct-badge">✓ Correcto</span>
-                                  } @else if (activeGuesserSlot() === cIdx + 1) {
-                                    <span class="slot-result-badge fail-badge">✗ Falló</span>
-                                  }
-                                }
-                              </div>
-                            }
-
-                            <!-- Ranuras pendientes para completar la meta de cartas -->
-                            @for (slot of pSlots; track slot; let sIdx = $index) {
-                              <div
-                                class="hitster-card-slot-placeholder"
-                                (click)="openAddCardModal(effectiveActiveGuesserId())"
-                                title="Ranura {{ slot }}ª pendiente • Toca para añadir carta"
-                              >
-                                <span class="slot-badge">{{ slot }}ª</span>
-                                <span class="slot-add-icon material-symbols-outlined">add</span>
-                                <span class="slot-hint">Vacía</span>
-                              </div>
-
-                              @if (sIdx < pSlots.length - 1) {
-                                <div class="timeline-chrono-separator separator-muted">
-                                  <span class="separator-dash"></span>
-                                  <span class="separator-arrow">➔</span>
-                                  <span class="separator-dash"></span>
-                                </div>
-                              }
-                            }
-                          </div>
-                        </div>
-                      </div>
+                      <app-hitster-timeline
+                        [cards]="getTimelineCardsForPlayer(effectiveActiveGuesserId())"
+                        [targetCards]="targetCards()"
+                        [playerName]="activeGuesserName()"
+                        mode="dj-modal"
+                        [activeSlot]="activeGuesserSlot()"
+                        [slotChallenges]="getMappedSlotChallenges()"
+                        [canChallenge]="canAnyRivalChallenge()"
+                        [isRevealed]="isRevealed()"
+                        [revealedYear]="revealedTrack()?.year || null"
+                        [allowManualAdd]="true"
+                        [allowCardEdit]="true"
+                        [themeGradient]="gameTheme()?.gradient"
+                        [themeBgUrl]="gameTheme()?.bgImageUrl"
+                        (selectSlot)="selectSlotForActiveGuesser($event)"
+                        (challengeSlot)="openChallengeModalForSlot($event)"
+                        (cancelChallenge)="removeChallengeFromSlot($event)"
+                        (cardClick)="openEditCardModal(effectiveActiveGuesserId(), $event)"
+                        (addCard)="openAddCardModal(effectiveActiveGuesserId())"
+                      />
                     }
 
                     <!-- ESTADO 1: Oculto (El jugador está pensando dónde colocarla) -->
@@ -8094,23 +7824,26 @@ export class HitsterScorerComponent implements OnDestroy {
 
   rivalPlayers = computed(() => {
     const activeId = this.effectiveActiveGuesserId();
-    return this.match().players.filter((p) => p.id !== activeId);
+    return this.effectiveMatch().players.filter((p) => p.id !== activeId);
   });
 
   // Acumulados y rankings en vivo
-  cumulativeStats = computed(() => {
-    const m =
+  readonly effectiveMatch = computed(() => {
+    return (
       (this.matchManager.currentMatch() as MatchRecord<HitsterConfig, HitsterRoundInput>) ||
-      this.match();
+      this.match()
+    );
+  });
+
+  cumulativeStats = computed(() => {
+    const m = this.effectiveMatch();
     const allInputs = m.rounds.map((r) => r.data);
     const pids = m.players.map((p) => p.id);
     return this.engine.calculateCumulativeState(allInputs, pids, m.config);
   });
 
   matchEvaluation = computed(() => {
-    const m =
-      (this.matchManager.currentMatch() as MatchRecord<HitsterConfig, HitsterRoundInput>) ||
-      this.match();
+    const m = this.effectiveMatch();
     const stats = this.cumulativeStats();
     const tokensByPlayer: Record<string, number> = {};
     for (const p of m.players) {
@@ -8125,16 +7858,12 @@ export class HitsterScorerComponent implements OnDestroy {
   });
 
   isGameOver = computed(() => {
-    const m =
-      (this.matchManager.currentMatch() as MatchRecord<HitsterConfig, HitsterRoundInput>) ||
-      this.match();
+    const m = this.effectiveMatch();
     return m.status === 'completed' || this.matchEvaluation().isGameOver;
   });
 
   rankedPlayers = computed(() => {
-    const m =
-      (this.matchManager.currentMatch() as MatchRecord<HitsterConfig, HitsterRoundInput>) ||
-      this.match();
+    const m = this.effectiveMatch();
     const stats = this.cumulativeStats();
     const cardsMap: Record<string, number> = {};
     const tokensMap: Record<string, number> = {};
@@ -8195,7 +7924,7 @@ export class HitsterScorerComponent implements OnDestroy {
 
   // Líneas de tiempo cronológicas de cartas para cada jugador
   playerTimelines = computed<Record<string, HitsterTimelineCard[]>>(() => {
-    const m = this.match();
+    const m = this.effectiveMatch();
     const result: Record<string, HitsterTimelineCard[]> = {};
 
     for (const p of m.players) {
@@ -8542,12 +8271,15 @@ export class HitsterScorerComponent implements OnDestroy {
     }
   }
 
-  async syncAllPlayersToRemote(): Promise<void> {
+  async syncAllPlayersToRemote(
+    matchOverride?: MatchRecord<HitsterConfig, HitsterRoundInput>,
+  ): Promise<void> {
     const code = this.remoteRoomId();
     if (!code) return;
 
+    const m = matchOverride || this.effectiveMatch();
     const existingDoc = this.remoteRoomDoc();
-    const playersData: RemotePlayerInfo[] = this.match().players.map((p) => {
+    const playersData: RemotePlayerInfo[] = m.players.map((p) => {
       const prev = existingDoc?.players?.find((ep) => ep.id === p.id);
       return {
         id: p.id,
@@ -8801,7 +8533,7 @@ export class HitsterScorerComponent implements OnDestroy {
       this.showDjModal.set(false);
       if (this.remoteRoomId()) {
         const winnerId = this.matchEvaluation().winnerIds?.[0] || null;
-        await this.syncAllPlayersToRemote();
+        await this.syncAllPlayersToRemote(updatedMatch);
         await this.remoteRoomService.endRoom(this.remoteRoomId()!, winnerId);
       }
       return;
@@ -8819,7 +8551,7 @@ export class HitsterScorerComponent implements OnDestroy {
     }
 
     if (this.remoteRoomId()) {
-      await this.syncAllPlayersToRemote();
+      await this.syncAllPlayersToRemote(updatedMatch);
       await this.syncMasterTurnToRemote(null);
     }
   }
@@ -9153,7 +8885,7 @@ export class HitsterScorerComponent implements OnDestroy {
       this.closeDjModal();
       if (this.remoteRoomId()) {
         const winnerId = this.matchEvaluation().winnerIds?.[0] || null;
-        await this.syncAllPlayersToRemote();
+        await this.syncAllPlayersToRemote(currentMatch);
         await this.remoteRoomService.endRoom(this.remoteRoomId()!, winnerId);
       }
       return;
@@ -9190,7 +8922,7 @@ export class HitsterScorerComponent implements OnDestroy {
       this.closeDjModal();
       if (this.remoteRoomId()) {
         const winnerId = this.matchEvaluation().winnerIds?.[0] || null;
-        await this.syncAllPlayersToRemote();
+        await this.syncAllPlayersToRemote(currentMatch);
         await this.remoteRoomService.endRoom(this.remoteRoomId()!, winnerId);
       }
       return;
@@ -9832,11 +9564,27 @@ export class HitsterScorerComponent implements OnDestroy {
     return losingIds.map((id) => this.getPlayerName(id)).join(', ');
   }
 
-  revealTrackDetails(): void {
+  getMappedSlotChallenges(): Record<number, string> {
+    const raw = this.slotChallenges();
+    const mapped: Record<number, string> = {};
+    for (const [slotStr, playerId] of Object.entries(raw)) {
+      mapped[Number(slotStr)] = this.getPlayerName(playerId);
+    }
+    return mapped;
+  }
+
+  canAnyRivalChallenge(): boolean {
+    return this.rivalPlayers().some(
+      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id),
+    );
+  }
+
+  async revealTrackDetails(): Promise<void> {
     this.isRevealed.set(true);
     this.evaluateTurnPlacementAndChallenges();
     if (this.remoteRoomId()) {
-      this.syncMasterTurnToRemote(null);
+      await this.syncMasterTurnToRemote(null);
+      await this.syncAllPlayersToRemote();
     }
   }
 
