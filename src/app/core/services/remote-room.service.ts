@@ -21,7 +21,7 @@ export interface RemotePlayerInfo {
   id: string;
   name: string;
   claimedByUid: string | null;
-  claimedByName?: string;
+  claimedByName?: string | null;
   tokens: number;
   timeline: HitsterTimelineCard[];
   isMaster?: boolean;
@@ -60,6 +60,7 @@ export interface RemoteRoomDoc {
   gameId: string;
   masterUid: string;
   masterPlayerId?: string | null;
+  winnerPlayerId?: string | null;
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
@@ -77,6 +78,34 @@ export interface SecretTurnData {
 }
 
 const SESSION_STORAGE_KEY_PREFIX = 'hitster_remote_session_';
+
+/** Tiempo máximo de inactividad antes de considerar la sala expirada (30 minutos) */
+export const ROOM_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
+
+/**
+ * Limpia recursivamente cualquier campo con valor `undefined` para que Firestore no rechace la operación.
+ * Firestore arroja un error crítico si encuentra algún valor `undefined` en documentos o colecciones.
+ */
+export function sanitizeForFirestore<T>(data: T): T {
+  if (data === null || data === undefined) {
+    return null as any;
+  }
+  if (Array.isArray(data)) {
+    return data
+      .filter((item) => item !== undefined)
+      .map((item) => sanitizeForFirestore(item)) as any;
+  }
+  if (typeof data === 'object' && !(data instanceof Date)) {
+    const cleaned: Record<string, any> = {};
+    for (const [key, value] of Object.entries(data as any)) {
+      if (value !== undefined) {
+        cleaned[key] = sanitizeForFirestore(value);
+      }
+    }
+    return cleaned as T;
+  }
+  return data;
+}
 
 @Injectable({
   providedIn: 'root',
@@ -234,12 +263,12 @@ export class RemoteRoomService {
       roomPayload.masterPlayerId = existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
     }
 
-    await setDoc(roomRef, roomPayload, { merge: true });
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
 
     // Si hay audio secreto para el turno, guardarlo en la subcolección privada
     if (secretAudio) {
       const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'secret_turn', 'current');
-      await setDoc(secretRef, secretAudio);
+      await setDoc(secretRef, sanitizeForFirestore(secretAudio));
     }
   }
 
@@ -255,14 +284,17 @@ export class RemoteRoomService {
     const cleanRoomId = roomId.toUpperCase().trim();
     const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
 
-    await updateDoc(roomRef, {
-      turn: turnState,
-      updatedAt: Date.now(),
-    });
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        turn: turnState,
+        updatedAt: Date.now(),
+      })
+    );
 
     const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'secret_turn', 'current');
     if (secretAudio) {
-      await setDoc(secretRef, secretAudio);
+      await setDoc(secretRef, sanitizeForFirestore(secretAudio));
     } else if (secretAudio === null) {
       await setDoc(secretRef, {
         allowedUid: '',
@@ -275,16 +307,49 @@ export class RemoteRoomService {
   }
 
   /**
+   * Verifica si una sala ha expirado por superar el tiempo límite de inactividad (30 min).
+   */
+  isRoomExpired(room: RemoteRoomDoc | null | undefined): boolean {
+    if (!room) return false;
+    const lastActive = room.updatedAt || room.createdAt || 0;
+    return Date.now() - lastActive > ROOM_INACTIVITY_TIMEOUT_MS;
+  }
+
+  /**
+   * MASTER: Finaliza la sala remota (por victoria o abandono de partida).
+   */
+  async endRoom(roomId: string, winnerPlayerId?: string | null): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          status: 'ended',
+          winnerPlayerId: winnerPlayerId || null,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch (err) {
+      console.warn('Error al finalizar sala remota en Firestore:', err);
+    }
+  }
+
+  /**
    * MASTER: Actualiza la lista completa de jugadores (puntajes, fichas, timelines).
    */
   async updateRoomPlayers(roomId: string, players: RemotePlayerInfo[]): Promise<void> {
     if (!this.firestore) return;
     const cleanRoomId = roomId.toUpperCase().trim();
     const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
-    await updateDoc(roomRef, {
-      players,
-      updatedAt: Date.now(),
-    });
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        players,
+        updatedAt: Date.now(),
+      })
+    );
   }
 
   /**
@@ -311,15 +376,18 @@ export class RemoteRoomService {
       } else if (p.isMaster || p.claimedByUid === user.uid) {
         p.isMaster = false;
         p.claimedByUid = null;
-        p.claimedByName = undefined;
+        p.claimedByName = null;
       }
     });
 
-    await updateDoc(roomRef, {
-      masterPlayerId: playerId,
-      players,
-      updatedAt: Date.now(),
-    });
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        masterPlayerId: playerId,
+        players,
+        updatedAt: Date.now(),
+      })
+    );
 
     this.saveClaimedSession(cleanRoomId, playerId);
   }
@@ -345,15 +413,18 @@ export class RemoteRoomService {
       if (isLocalOnly) {
         if (!target.isMaster) {
           target.claimedByUid = null;
-          target.claimedByName = undefined;
+          target.claimedByName = null;
         }
       }
     }
 
-    await updateDoc(roomRef, {
-      players,
-      updatedAt: Date.now(),
-    });
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        players,
+        updatedAt: Date.now(),
+      })
+    );
   }
 
   /**
@@ -472,7 +543,7 @@ export class RemoteRoomService {
         players.forEach((p) => {
           if (p.claimedByUid === user.uid && p.id !== playerId) {
             p.claimedByUid = null;
-            p.claimedByName = undefined;
+            p.claimedByName = null;
           }
         });
 
@@ -480,10 +551,13 @@ export class RemoteRoomService {
         targetPlayer.claimedByUid = user.uid;
         targetPlayer.claimedByName = playerName;
 
-        transaction.update(roomRef, {
-          players,
-          updatedAt: Date.now(),
-        });
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            players,
+            updatedAt: Date.now(),
+          })
+        );
       });
 
       this.saveClaimedSession(cleanRoomId, playerId);
@@ -517,11 +591,14 @@ export class RemoteRoomService {
 
         if (targetPlayer && targetPlayer.claimedByUid === user.uid) {
           targetPlayer.claimedByUid = null;
-          targetPlayer.claimedByName = undefined;
-          transaction.update(roomRef, {
-            players,
-            updatedAt: Date.now(),
-          });
+          targetPlayer.claimedByName = null;
+          transaction.update(
+            roomRef,
+            sanitizeForFirestore({
+              players,
+              updatedAt: Date.now(),
+            })
+          );
         }
       });
     } catch (err) {
@@ -553,12 +630,15 @@ export class RemoteRoomService {
       delete challenges[slotIdx];
     }
 
-    await updateDoc(roomRef, {
-      'turn.activeGuesserSlot': slotIdx,
-      'turn.status': slotIdx !== null ? 'slot_chosen' : 'playing_song',
-      'turn.slotChallenges': challenges,
-      updatedAt: Date.now(),
-    });
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        'turn.activeGuesserSlot': slotIdx,
+        'turn.status': slotIdx !== null ? 'slot_chosen' : 'playing_song',
+        'turn.slotChallenges': challenges,
+        updatedAt: Date.now(),
+      })
+    );
   }
 
   /**
@@ -602,10 +682,13 @@ export class RemoteRoomService {
 
         challenges[slotIdx] = rivalPlayerId;
 
-        transaction.update(roomRef, {
-          'turn.slotChallenges': challenges,
-          updatedAt: Date.now(),
-        });
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'turn.slotChallenges': challenges,
+            updatedAt: Date.now(),
+          })
+        );
       });
 
       return { success: true };
@@ -631,9 +714,12 @@ export class RemoteRoomService {
     const challenges = { ...(room.turn.slotChallenges || {}) };
     delete challenges[slotIdx];
 
-    await updateDoc(roomRef, {
-      'turn.slotChallenges': challenges,
-      updatedAt: Date.now(),
-    });
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        'turn.slotChallenges': challenges,
+        updatedAt: Date.now(),
+      })
+    );
   }
 }

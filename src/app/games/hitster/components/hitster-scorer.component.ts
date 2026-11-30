@@ -8101,7 +8101,7 @@ export class HitsterScorerComponent implements OnDestroy {
         id: p.id,
         name: p.name,
         claimedByUid: idx === 0 ? user.uid : null,
-        claimedByName: idx === 0 ? p.name : undefined,
+        claimedByName: idx === 0 ? p.name : null,
         isMaster: idx === 0,
         isLocalOnly: false,
         tokens: this.getAvailableTokens(p.id),
@@ -8252,9 +8252,9 @@ export class HitsterScorerComponent implements OnDestroy {
         id: p.id,
         name: p.name,
         claimedByUid: prev?.claimedByUid || null,
-        claimedByName: prev?.claimedByName,
-        isMaster: prev?.isMaster,
-        isLocalOnly: prev?.isLocalOnly,
+        claimedByName: prev?.claimedByName || null,
+        isMaster: prev?.isMaster ?? false,
+        isLocalOnly: prev?.isLocalOnly ?? false,
         tokens: this.getAvailableTokens(p.id),
         timeline: this.getTimelineCardsForPlayer(p.id),
       };
@@ -8492,6 +8492,11 @@ export class HitsterScorerComponent implements OnDestroy {
     if (updatedMatch.status === 'completed' || this.matchEvaluation().isGameOver) {
       this.showFinalResultsModal.set(true);
       this.showDjModal.set(false);
+      if (this.remoteRoomId()) {
+        const winnerId = this.matchEvaluation().winnerIds?.[0] || null;
+        await this.syncAllPlayersToRemote();
+        await this.remoteRoomService.endRoom(this.remoteRoomId()!, winnerId);
+      }
       return;
     }
 
@@ -8839,6 +8844,11 @@ export class HitsterScorerComponent implements OnDestroy {
     if (currentMatch.status === 'completed' || this.matchEvaluation().isGameOver) {
       this.showFinalResultsModal.set(true);
       this.closeDjModal();
+      if (this.remoteRoomId()) {
+        const winnerId = this.matchEvaluation().winnerIds?.[0] || null;
+        await this.syncAllPlayersToRemote();
+        await this.remoteRoomService.endRoom(this.remoteRoomId()!, winnerId);
+      }
       return;
     }
     this.resetDjTrackState();
@@ -8871,6 +8881,11 @@ export class HitsterScorerComponent implements OnDestroy {
     if (currentMatch.status === 'completed' || this.matchEvaluation().isGameOver) {
       this.showFinalResultsModal.set(true);
       this.closeDjModal();
+      if (this.remoteRoomId()) {
+        const winnerId = this.matchEvaluation().winnerIds?.[0] || null;
+        await this.syncAllPlayersToRemote();
+        await this.remoteRoomService.endRoom(this.remoteRoomId()!, winnerId);
+      }
       return;
     }
     this.resetDjTrackState();
@@ -9948,6 +9963,9 @@ export class HitsterScorerComponent implements OnDestroy {
 
   async confirmAbandon(): Promise<void> {
     this.showAbandonConfirmModal.set(false);
+    if (this.remoteRoomId()) {
+      await this.remoteRoomService.endRoom(this.remoteRoomId()!, null);
+    }
     await this.matchManager.abandonMatch();
     await this.router.navigate(['/tabs/catalog']);
   }

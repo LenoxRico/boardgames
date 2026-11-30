@@ -959,6 +959,18 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
         return;
       }
 
+      if (room.status === 'ended') {
+        this.errorMessage.set(`Esta partida ya ha finalizado. Solicita al anfitrión que cree una nueva sala.`);
+        this.isLoading.set(false);
+        return;
+      }
+
+      if (this.remoteRoom.isRoomExpired(room)) {
+        this.errorMessage.set(`Esta sala ha expirado por inactividad (más de 30 minutos sin movimientos).`);
+        this.isLoading.set(false);
+        return;
+      }
+
       this.currentRoom.set(room);
       this.subscribeToRoom(code);
 

@@ -47,6 +47,29 @@ import { Unsubscribe } from 'firebase/firestore';
           <p>No se pudo sincronizar la sala "{{ roomId() }}".</p>
           <a routerLink="/match/join" class="btn-primary-pill">Ir al Lobby</a>
         </div>
+      } @else if (isRoomExpired()) {
+        <div class="not-found-card">
+          <span class="material-symbols-outlined expired-icon">timer_off</span>
+          <h3>Sala Expirada por Inactividad</h3>
+          <p>Esta sala superó los 30 minutos sin actividad y fue finalizada automáticamente.</p>
+          <a routerLink="/match/join" class="btn-primary-pill">Volver al Inicio</a>
+        </div>
+      } @else if (room()?.status === 'ended') {
+        <div class="not-found-card">
+          <span class="material-symbols-outlined trophy-icon">emoji_events</span>
+          <h3>¡Partida Finalizada!</h3>
+          @if (winnerPlayer(); as winner) {
+            <p class="winner-congrats">
+              🏆 <strong>{{ winner.name }}</strong> ha ganado la partida de Hitster.
+            </p>
+          } @else {
+            <p class="winner-congrats">La partida ha sido concluida por el anfitrión.</p>
+          }
+          <div class="final-stats-pill">
+            <span>Conseguiste <strong>{{ myPlayer()?.timeline?.length || 0 }}</strong> cartas y <strong>{{ myPlayer()?.tokens || 0 }}</strong> fichas.</span>
+          </div>
+          <a routerLink="/match/join" class="btn-primary-pill">Salir de la Sala</a>
+        </div>
       } @else if (!myPlayer()) {
         <div class="not-found-card">
           <span class="material-symbols-outlined error-icon">person_alert</span>
@@ -998,6 +1021,31 @@ import { Unsubscribe } from 'firebase/firestore';
       color: #ef4444;
     }
 
+    .trophy-icon {
+      font-size: 56px;
+      color: #f59e0b;
+    }
+
+    .expired-icon {
+      font-size: 56px;
+      color: var(--color-text-secondary);
+    }
+
+    .winner-congrats {
+      font-size: 15px;
+      color: var(--color-text-primary);
+      margin: 0;
+    }
+
+    .final-stats-pill {
+      background: var(--color-surface-container-high);
+      border: 1px solid var(--color-border-default);
+      padding: 8px 16px;
+      border-radius: 9999px;
+      font-size: 13px;
+      color: var(--color-text-secondary);
+    }
+
     .btn-primary-pill {
       padding: 10px 24px;
       border-radius: var(--radius-lg);
@@ -1042,6 +1090,22 @@ export class HitsterRemotePlayerComponent implements OnInit, OnDestroy {
     const uid = this.currentUserId();
     if (!r || !uid) return null;
     return r.players.find((p) => p.claimedByUid === uid) || null;
+  });
+
+  readonly isRoomExpired = computed(() => {
+    return this.remoteRoom.isRoomExpired(this.room());
+  });
+
+  readonly winnerPlayer = computed<RemotePlayerInfo | null>(() => {
+    const r = this.room();
+    if (!r) return null;
+    if (r.winnerPlayerId) {
+      return r.players?.find((p) => p.id === r.winnerPlayerId) || null;
+    }
+    const sorted = [...(r.players || [])].sort(
+      (a, b) => (b.timeline?.length || 0) - (a.timeline?.length || 0)
+    );
+    return sorted[0] || null;
   });
 
   readonly isMyTurn = computed(() => {
