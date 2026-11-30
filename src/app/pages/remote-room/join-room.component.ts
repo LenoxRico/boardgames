@@ -2,6 +2,7 @@ import {
   Component,
   inject,
   signal,
+  computed,
   OnInit,
   OnDestroy,
   ElementRef,
@@ -16,6 +17,7 @@ import {
   RemoteRoomDoc,
   RemotePlayerInfo,
 } from '../../core/services/remote-room.service';
+import { GameRegistryService } from '../../core/services/game-registry.service';
 import { Unsubscribe } from 'firebase/firestore';
 
 @Component({
@@ -24,7 +26,10 @@ import { Unsubscribe } from 'firebase/firestore';
   imports: [CommonModule, FormsModule, RouterModule],
   template: `
     <div class="join-room-container">
-      <div class="join-room-card">
+      <div class="join-room-card" [style.background-image]="gameTheme()?.gradient">
+        @if (gameTheme()?.bgImageUrl; as bg) {
+          <div class="card-thematic-art" [style.background-image]="'url(' + bg + ')'"></div>
+        }
         <!-- Encabezado -->
         <div class="join-header">
           <div class="header-icon-box">
@@ -206,7 +211,10 @@ import { Unsubscribe } from 'firebase/firestore';
       <!-- MODAL DEL ESCÁNER QR DE CÁMARA -->
       @if (showScanner()) {
         <div class="modal-overlay" (click)="closeQrScanner()">
-          <div class="scanner-dialog" (click)="$event.stopPropagation()">
+          <div class="scanner-dialog" [style.background-image]="gameTheme()?.gradient" (click)="$event.stopPropagation()">
+            @if (gameTheme()?.bgImageUrl; as bg) {
+              <div class="card-thematic-art" [style.background-image]="'url(' + bg + ')'"></div>
+            }
             <div class="scanner-header">
               <div class="scanner-title-group">
                 <span class="material-symbols-outlined">qr_code_scanner</span>
@@ -271,16 +279,50 @@ import { Unsubscribe } from 'firebase/firestore';
     }
 
     .join-room-card {
+      position: relative;
+      overflow: hidden;
       width: 100%;
       max-width: 580px;
       background: var(--color-surface-container);
       border: 1px solid var(--color-border-default);
       border-radius: var(--radius-xl);
       padding: var(--space-xl);
-      box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
       display: flex;
       flex-direction: column;
       gap: var(--space-lg);
+    }
+
+    .join-room-card > *,
+    .scanner-dialog > * {
+      position: relative;
+      z-index: 1;
+    }
+
+    .card-thematic-art {
+      position: absolute !important;
+      top: 0;
+      right: 0;
+      width: 220px;
+      height: 100%;
+      max-height: 240px;
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: top right;
+      opacity: 0.6;
+      pointer-events: none;
+      z-index: 0;
+      mask-image: radial-gradient(circle at 100% 0%, rgba(0, 0, 0, 1) 0%, transparent 85%);
+      -webkit-mask-image: radial-gradient(
+        circle at 100% 0%,
+        rgba(0, 0, 0, 1) 0%,
+        transparent 85%
+      );
+      transition: opacity 0.2s ease;
+    }
+
+    :host-context([data-theme='light']) .card-thematic-art {
+      opacity: 0.6;
     }
 
     .join-header {
@@ -717,6 +759,7 @@ import { Unsubscribe } from 'firebase/firestore';
     }
 
     .scanner-dialog {
+      position: relative;
       width: 100%;
       max-width: 480px;
       background: var(--color-surface-container);
@@ -901,9 +944,11 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private router = inject(Router);
   private remoteRoom = inject(RemoteRoomService);
+  private registry = inject(GameRegistryService);
 
   readonly isFirebaseConfigured = this.remoteRoom.isConfigured;
   readonly currentUserId = this.remoteRoom.currentUserId;
+  readonly gameTheme = computed(() => this.registry.getGame(this.currentRoom()?.gameId || 'hitster')?.metadata?.theme);
 
   roomCode = signal('');
   currentRoom = signal<RemoteRoomDoc | null>(null);

@@ -2279,25 +2279,35 @@ interface RevealedTrackDetails {
       <!-- MODAL: Sala Multijugador Remota (Master) -->
       @if (showRemoteRoomModal()) {
         <div class="modal-overlay" (click)="closeRemoteRoomModal()">
-          <div class="modal-dialog-card remote-room-dialog" (click)="$event.stopPropagation()">
-            <div class="modal-header">
+          <div
+            class="modal-dialog-card remote-room-dialog"
+            [style.background-image]="gameTheme()?.gradient"
+            (click)="$event.stopPropagation()"
+          >
+            @if (gameTheme()?.bgImageUrl; as bg) {
+              <div class="card-thematic-art" [style.background-image]="'url(' + bg + ')'"></div>
+            }
+            <!-- Botón de Cerrar en la parte superior derecha -->
+            <button
+              type="button"
+              class="remote-room-close-btn"
+              (click)="closeRemoteRoomModal()"
+              aria-label="Cerrar modal"
+              title="Cerrar ventana"
+            >
+              <span class="material-symbols-outlined">close</span>
+            </button>
+
+            <div class="remote-modal-header">
               <div class="modal-title-group">
                 <div class="modal-icon-badge remote-icon-badge">
                   <span class="material-symbols-outlined">cell_tower</span>
                 </div>
-                <div>
+                <div class="remote-title-text">
                   <h3 class="modal-title">Sala Multijugador Remota</h3>
                   <span class="modal-subtitle">Conecta los móviles de los jugadores a esta mesa</span>
                 </div>
               </div>
-              <button
-                type="button"
-                class="btn-close-modal"
-                (click)="closeRemoteRoomModal()"
-                aria-label="Cerrar modal"
-              >
-                <span class="material-symbols-outlined">close</span>
-              </button>
             </div>
 
             @if (!isFirebaseConfigured()) {
@@ -2523,6 +2533,18 @@ interface RevealedTrackDetails {
                       </div>
                     }
                   </div>
+                </div>
+
+                <!-- Botón Comenzar al final del modal -->
+                <div class="remote-modal-footer">
+                  <button
+                    type="button"
+                    class="btn-start-remote-match"
+                    (click)="startRemoteGame()"
+                  >
+                    <span class="material-symbols-outlined">play_circle</span>
+                    <span>Comenzar</span>
+                  </button>
                 </div>
               </div>
             }
@@ -7097,7 +7119,60 @@ interface RevealedTrackDetails {
       }
 
       .remote-room-dialog {
-        max-width: 540px;
+        position: relative;
+        max-width: 560px;
+        width: 100%;
+        max-height: 90vh;
+        overflow-y: auto;
+        overflow-x: hidden;
+        text-align: left;
+        align-items: stretch;
+      }
+
+      .remote-room-dialog > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      .remote-room-close-btn {
+        position: absolute;
+        top: 16px;
+        right: 16px;
+        width: 38px;
+        height: 38px;
+        border-radius: var(--radius-full);
+        background: var(--color-surface-container-high);
+        border: 1px solid var(--color-border-default);
+        color: var(--color-text-secondary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        z-index: 10;
+      }
+
+      .remote-room-close-btn:hover {
+        background: var(--color-surface-container-highest);
+        color: var(--color-text-primary);
+        transform: scale(1.05);
+      }
+
+      .remote-room-close-btn:active {
+        transform: scale(0.95);
+      }
+
+      .remote-modal-header {
+        display: flex;
+        align-items: center;
+        padding-right: 48px;
+        width: 100%;
+        box-sizing: border-box;
+      }
+
+      .remote-title-text {
+        display: flex;
+        flex-direction: column;
       }
 
       .remote-icon-badge {
@@ -7507,6 +7582,49 @@ interface RevealedTrackDetails {
 
       .action-icon {
         font-size: 14px;
+      }
+
+      .remote-modal-footer {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: var(--space-sm);
+        padding-top: var(--space-md);
+        border-top: 1px solid var(--color-border-subtle);
+      }
+
+      .btn-start-remote-match {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        padding: 14px 20px;
+        border-radius: var(--radius-lg);
+        background: linear-gradient(135deg, #10b981, #059669);
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 800;
+        letter-spacing: 0.5px;
+        border: none;
+        cursor: pointer;
+        box-shadow: 0 4px 14px rgba(16, 185, 129, 0.4);
+        transition: all 0.2s ease;
+      }
+
+      .btn-start-remote-match:hover {
+        filter: brightness(1.1);
+        transform: translateY(-1px);
+        box-shadow: 0 6px 18px rgba(16, 185, 129, 0.5);
+      }
+
+      .btn-start-remote-match:active {
+        transform: translateY(1px);
+        box-shadow: 0 2px 8px rgba(16, 185, 129, 0.3);
+      }
+
+      .btn-start-remote-match .material-symbols-outlined {
+        font-size: 22px;
       }
     `,
   ],
@@ -8085,6 +8203,15 @@ export class HitsterScorerComponent implements OnDestroy {
 
   closeRemoteRoomModal(): void {
     this.showRemoteRoomModal.set(false);
+  }
+
+  startRemoteGame(): void {
+    this.closeRemoteRoomModal();
+    if (this.isDigitalMode()) {
+      this.drawNextDigitalCardForActivePlayer();
+    } else {
+      this.openDjScannerModal();
+    }
   }
 
   async createRemoteRoom(): Promise<void> {
