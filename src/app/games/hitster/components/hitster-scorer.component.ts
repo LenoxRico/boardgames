@@ -2510,6 +2510,7 @@ interface RevealedTrackDetails {
         align-items: flex-start;
         margin-bottom: var(--space-sm);
         gap: 8px;
+        flex-direction: column-reverse;
       }
 
       .game-title-row {
@@ -7895,8 +7896,11 @@ export class HitsterScorerComponent implements OnDestroy {
     return map;
   });
 
-  getAvailableTokens(playerId: string): number {
-    return this.getCumulativeStatsForPlayer(playerId).totalTokens;
+  getAvailableTokens(
+    playerId: string,
+    matchOverride?: MatchRecord<HitsterConfig, HitsterRoundInput>,
+  ): number {
+    return this.getCumulativeStatsForPlayer(playerId, matchOverride).totalTokens;
   }
 
   getPlayerById(playerId: string) {
@@ -7969,7 +7973,38 @@ export class HitsterScorerComponent implements OnDestroy {
     return result;
   });
 
-  getTimelineCardsForPlayer(playerId: string): HitsterTimelineCard[] {
+  getTimelineCardsForPlayer(
+    playerId: string,
+    matchOverride?: MatchRecord<HitsterConfig, HitsterRoundInput>,
+  ): HitsterTimelineCard[] {
+    if (matchOverride) {
+      const result: HitsterTimelineCard[] = [];
+      for (const r of matchOverride.rounds) {
+        const input = r.data[playerId];
+        if (input) {
+          if (input.wonCardsDetails && Array.isArray(input.wonCardsDetails)) {
+            result.push(...input.wonCardsDetails);
+          } else if (input.cardsWon && input.cardsWon > 0) {
+            for (let i = 0; i < input.cardsWon; i++) {
+              result.push({
+                id: `${r.roundNumber}_${playerId}_${i}`,
+                title: `Canción Ronda ${r.roundNumber}`,
+                artist: 'Hitster',
+                year: 1980 + ((r.roundNumber * 7 + i * 11) % 43),
+              });
+            }
+          }
+        }
+      }
+      if (this.viewingRound() === matchOverride.currentRound) {
+        const draft = this.draftInputs()[playerId];
+        if (draft?.wonCardsDetails && Array.isArray(draft.wonCardsDetails)) {
+          result.push(...draft.wonCardsDetails);
+        }
+      }
+      result.sort((a, b) => a.year - b.year);
+      return result;
+    }
     return this.playerTimelines()[playerId] || [];
   }
 
@@ -8288,8 +8323,8 @@ export class HitsterScorerComponent implements OnDestroy {
         claimedByName: prev?.claimedByName || null,
         isMaster: prev?.isMaster ?? false,
         isLocalOnly: prev?.isLocalOnly ?? false,
-        tokens: this.getAvailableTokens(p.id),
-        timeline: this.getTimelineCardsForPlayer(p.id),
+        tokens: this.getAvailableTokens(p.id, matchOverride),
+        timeline: this.getTimelineCardsForPlayer(p.id, matchOverride),
       };
     });
 
@@ -8433,15 +8468,34 @@ export class HitsterScorerComponent implements OnDestroy {
     return this.draftInputs()[playerId] || { cardsWon: 0, tokensDelta: 0 };
   }
 
-  getCumulativeStatsForPlayer(playerId: string): { totalCards: number; totalTokens: number } {
-    const stats = this.cumulativeStats()[playerId];
+  getCumulativeStatsForPlayer(
+    playerId: string,
+    matchOverride?: MatchRecord<HitsterConfig, HitsterRoundInput>,
+  ): { totalCards: number; totalTokens: number } {
+    let prevCards = 0;
+    let prevTokens = this.startingTokens();
+
+    if (matchOverride) {
+      const allInputs = matchOverride.rounds.map((r) => r.data);
+      const pids = matchOverride.players.map((p) => p.id);
+      const stats = this.engine.calculateCumulativeState(allInputs, pids, matchOverride.config);
+      prevCards = stats[playerId]?.totalCards ?? 0;
+      prevTokens = stats[playerId]?.totalTokens ?? this.startingTokens();
+    } else {
+      const stats = this.cumulativeStats()[playerId];
+      prevCards = stats?.totalCards ?? 0;
+      prevTokens = stats?.totalTokens ?? this.startingTokens();
+    }
+
     const draft = this.getDraftForPlayer(playerId);
-    const prevCards = stats?.totalCards ?? 0;
-    const prevTokens = stats?.totalTokens ?? this.startingTokens();
+    const isCurrentRound =
+      this.viewingRound() === (matchOverride?.currentRound ?? this.currentMatchRound());
+    const draftCards = isCurrentRound ? (draft.cardsWon ?? 0) : 0;
+    const draftTokens = isCurrentRound ? (draft.tokensDelta ?? 0) : 0;
 
     return {
-      totalCards: prevCards + (draft.cardsWon ?? 0),
-      totalTokens: Math.max(0, prevTokens + (draft.tokensDelta ?? 0)),
+      totalCards: prevCards + draftCards,
+      totalTokens: Math.max(0, prevTokens + draftTokens),
     };
   }
 
@@ -8510,9 +8564,21 @@ export class HitsterScorerComponent implements OnDestroy {
     this.adjustTokensDelta(playerId, -3);
   }
 
+  private syncRemotePlayersScheduled = false;
+
+  private scheduleSyncRemotePlayers(): void {
+    if (!this.remoteRoomId() || this.syncRemotePlayersScheduled) return;
+    this.syncRemotePlayersScheduled = true;
+    queueMicrotask(() => {
+      this.syncRemotePlayersScheduled = false;
+      this.syncAllPlayersToRemote();
+    });
+  }
+
   private syncDraft(draft: Record<string, HitsterRoundInput>): void {
     if (this.viewingRound() === this.currentMatchRound()) {
       this.matchManager.saveDraftRoundData(draft);
+      this.scheduleSyncRemotePlayers();
     }
   }
 
