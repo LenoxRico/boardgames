@@ -2404,22 +2404,121 @@ interface RevealedTrackDetails {
                   </button>
                 </div>
 
-                <!-- Estado de Jugadores Conectados -->
+                <!-- Selector de Jugador Anfitrión (Master) -->
+                <div class="master-player-selection-box">
+                  <div class="selection-box-header">
+                    <span class="selection-box-icon">👑</span>
+                    <div class="selection-box-text">
+                      <span class="selection-box-title">¿Qué jugador eres tú (Anfitrión)?</span>
+                      <span class="selection-box-subtitle">Jugarás directamente desde este dispositivo (mesa principal)</span>
+                    </div>
+                  </div>
+
+                  <div class="master-chips-grid">
+                    @for (p of match().players; track p.id) {
+                      @let isMaster = p.id === masterPlayerId();
+                      <button
+                        type="button"
+                        class="master-chip-btn"
+                        [class.active]="isMaster"
+                        (click)="selectMasterPlayer(p.id)"
+                      >
+                        <span class="chip-icon">{{ isMaster ? '👑' : '👤' }}</span>
+                        <span class="chip-name">{{ p.name }}</span>
+                        @if (isMaster) {
+                          <span class="chip-tag">Tú</span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- Estado de Jugadores Conectados y Modo de Juego -->
                 <div class="connected-players-section">
-                  <h4>Jugadores en Mesa ({{ connectedPlayersCount() }} / {{ match().players.length }} conectados)</h4>
+                  <div class="connected-section-header">
+                    <h4>Estado de Jugadores</h4>
+                    <span class="connection-stats-badge">
+                      {{ connectedPlayersCount() }} / {{ match().players.length }} conectados
+                    </span>
+                  </div>
+
                   <div class="connected-players-list">
                     @for (p of match().players; track p.id) {
                       @let remoteP = getRemotePlayerInfo(p.id);
-                      @let isConnected = !!remoteP?.claimedByUid;
+                      @let isMaster = p.id === masterPlayerId() || !!remoteP?.isMaster;
+                      @let isLocal = !isMaster && !!remoteP?.isLocalOnly;
+                      @let isConnected = !isMaster && !isLocal && !!remoteP?.claimedByUid;
 
-                      <div class="connected-player-item" [class.connected]="isConnected">
-                        <span class="status-dot" [class.online]="isConnected"></span>
+                      <div
+                        class="connected-player-item"
+                        [class.master-item]="isMaster"
+                        [class.local-item]="isLocal"
+                        [class.connected-item]="isConnected"
+                      >
+                        <div class="player-item-avatar">
+                          @if (isMaster) {
+                            <span class="avatar-badge master-badge">👑</span>
+                          } @else if (isLocal) {
+                            <span class="avatar-badge local-badge">💻</span>
+                          } @else if (isConnected) {
+                            <span class="avatar-badge mobile-badge">📱</span>
+                          } @else {
+                            <span class="status-dot"></span>
+                          }
+                        </div>
+
                         <div class="player-item-meta">
-                          <span class="player-item-name">{{ p.name }}</span>
+                          <div class="name-badge-row">
+                            <span class="player-item-name">{{ p.name }}</span>
+                            @if (isMaster) {
+                              <span class="status-pill pill-master">👑 Anfitrión (Tú)</span>
+                            } @else if (isLocal) {
+                              <span class="status-pill pill-local">💻 En Mesa (Local)</span>
+                            } @else if (isConnected) {
+                              <span class="status-pill pill-mobile">📱 Móvil Conectado</span>
+                            } @else {
+                              <span class="status-pill pill-waiting">⏳ Esperando Móvil</span>
+                            }
+                          </div>
                           <span class="player-item-status">
-                            {{ isConnected ? '📱 Móvil conectado' : '⏳ Esperando conexión...' }}
+                            @if (isMaster) {
+                              Controla y juega desde esta pantalla
+                            } @else if (isLocal) {
+                              Juega en esta pantalla (sin celular)
+                            } @else if (isConnected) {
+                              Dispositivo conectado en vivo
+                            } @else {
+                              Esperando escaneo QR o código de sala
+                            }
                           </span>
                         </div>
+
+                        <div class="player-item-actions">
+                          @if (!isMaster) {
+                            @if (isLocal) {
+                              <button
+                                type="button"
+                                class="btn-item-action btn-switch-mobile"
+                                title="Permitir que este jugador se conecte desde su celular"
+                                (click)="togglePlayerLocal(p.id, false)"
+                              >
+                                <span class="material-symbols-outlined action-icon">smartphone</span>
+                                <span>Habilitar móvil</span>
+                              </button>
+                            } @else {
+                              <button
+                                type="button"
+                                class="btn-item-action btn-switch-local"
+                                title="Si no puede conectarse con su celular, cámbialo a modo local en esta pantalla"
+                                (click)="togglePlayerLocal(p.id, true)"
+                              >
+                                <span class="material-symbols-outlined action-icon">desktop_windows</span>
+                                <span>Jugar en mesa</span>
+                              </button>
+                            }
+                          }
+                        </div>
+
                         <span class="player-item-tokens">🪙 {{ getAvailableTokens(p.id) }}</span>
                       </div>
                     }
@@ -7176,67 +7275,238 @@ interface RevealedTrackDetails {
         gap: 4px;
       }
 
-      .connected-players-section h4 {
-        margin: 0 0 var(--space-xs);
+      /* Selector de Anfitrión (Master) */
+      .master-player-selection-box {
+        background: rgba(245, 158, 11, 0.08);
+        border: 1px solid rgba(245, 158, 11, 0.3);
+        border-radius: var(--radius-md);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .selection-box-header {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .selection-box-icon {
+        font-size: 20px;
+        line-height: 1;
+      }
+
+      .selection-box-text {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .selection-box-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #f59e0b;
+      }
+
+      .selection-box-subtitle {
+        font-size: 11px;
+        color: var(--color-text-secondary);
+      }
+
+      .master-chips-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .master-chip-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 6px 12px;
+        border-radius: 9999px;
+        background: var(--color-surface-container-high);
+        border: 1px solid var(--color-border-default);
+        color: var(--color-text-primary);
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+
+      .master-chip-btn:hover {
+        background: var(--color-surface-container-highest);
+        border-color: rgba(245, 158, 11, 0.4);
+      }
+
+      .master-chip-btn.active {
+        background: #f59e0b;
+        color: #0f172a;
+        border-color: #d97706;
+        box-shadow: 0 2px 8px rgba(245, 158, 11, 0.35);
+      }
+
+      .chip-tag {
+        font-size: 10px;
+        padding: 1px 6px;
+        border-radius: 9999px;
+        background: rgba(0, 0, 0, 0.2);
+        color: #0f172a;
+        font-weight: 800;
+      }
+
+      /* Sección de Jugadores y Estados */
+      .connected-players-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+
+      .connected-section-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .connected-section-header h4 {
+        margin: 0;
         font-size: 13px;
         font-weight: 800;
         color: var(--color-text-primary);
+      }
+
+      .connection-stats-badge {
+        font-size: 11px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 9999px;
+        background: var(--color-surface-container-highest);
+        color: var(--color-text-secondary);
       }
 
       .connected-players-list {
         display: flex;
         flex-direction: column;
-        gap: 6px;
+        gap: 8px;
       }
 
       .connected-player-item {
         display: flex;
         align-items: center;
-        gap: var(--space-sm);
-        padding: 8px 12px;
+        gap: 10px;
+        padding: 10px 12px;
         border-radius: var(--radius-md);
         background: var(--color-surface-container-high);
         border: 1px solid var(--color-border-default);
+        transition: all 0.2s ease;
       }
 
-      .connected-player-item.connected {
-        border-color: #10b981;
+      .connected-player-item.master-item {
+        border-color: rgba(245, 158, 11, 0.5);
+        background: rgba(245, 158, 11, 0.08);
+      }
+
+      .connected-player-item.local-item {
+        border-color: rgba(59, 130, 246, 0.4);
+        background: rgba(59, 130, 246, 0.06);
+      }
+
+      .connected-player-item.connected-item {
+        border-color: rgba(16, 185, 129, 0.5);
         background: rgba(16, 185, 129, 0.08);
       }
 
-      .status-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--color-text-secondary);
-      }
-
-      .status-dot.online {
-        background: #10b981;
-        box-shadow: 0 0 6px #10b981;
-      }
-
-      .player-item-meta {
-        flex: 1;
+      .player-item-avatar {
         display: flex;
-        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
       }
 
-      .player-item-name {
-        font-size: 13px;
-        font-weight: 800;
-        color: var(--color-text-primary);
+      .avatar-badge {
+        font-size: 18px;
+        line-height: 1;
       }
 
-      .player-item-status {
-        font-size: 11px;
-        color: var(--color-text-secondary);
+      .name-badge-row {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
       }
 
-      .player-item-tokens {
-        font-size: 12px;
+      .status-pill {
+        font-size: 10px;
         font-weight: 700;
+        padding: 1px 6px;
+        border-radius: 9999px;
+      }
+
+      .pill-master {
+        background: rgba(245, 158, 11, 0.2);
         color: #f59e0b;
+        border: 1px solid rgba(245, 158, 11, 0.4);
+      }
+
+      .pill-local {
+        background: rgba(59, 130, 246, 0.2);
+        color: #60a5fa;
+        border: 1px solid rgba(59, 130, 246, 0.4);
+      }
+
+      .pill-mobile {
+        background: rgba(16, 185, 129, 0.2);
+        color: #34d399;
+        border: 1px solid rgba(16, 185, 129, 0.4);
+      }
+
+      .pill-waiting {
+        background: rgba(156, 163, 175, 0.2);
+        color: #9ca3af;
+        border: 1px solid rgba(156, 163, 175, 0.3);
+      }
+
+      .player-item-actions {
+        display: flex;
+        align-items: center;
+      }
+
+      .btn-item-action {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 5px 9px;
+        border-radius: var(--radius-sm);
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid transparent;
+      }
+
+      .btn-switch-local {
+        background: rgba(59, 130, 246, 0.15);
+        color: #93c5fd;
+        border-color: rgba(59, 130, 246, 0.3);
+      }
+
+      .btn-switch-local:hover {
+        background: rgba(59, 130, 246, 0.3);
+      }
+
+      .btn-switch-mobile {
+        background: rgba(16, 185, 129, 0.15);
+        color: #6ee7b7;
+        border-color: rgba(16, 185, 129, 0.3);
+      }
+
+      .btn-switch-mobile:hover {
+        background: rgba(16, 185, 129, 0.3);
+      }
+
+      .action-icon {
+        font-size: 14px;
       }
     `,
   ],
@@ -7268,6 +7538,14 @@ export class HitsterScorerComponent implements OnDestroy {
     const doc = this.remoteRoomDoc();
     if (!doc || !doc.players) return 0;
     return doc.players.filter((p) => Boolean(p.claimedByUid)).length;
+  });
+
+  readonly masterPlayerId = computed(() => {
+    const doc = this.remoteRoomDoc();
+    if (doc?.masterPlayerId) return doc.masterPlayerId;
+    const masterInPlayers = doc?.players?.find((p) => p.isMaster);
+    if (masterInPlayers) return masterInPlayers.id;
+    return null;
   });
 
   readonly Math = Math;
@@ -7815,11 +8093,17 @@ export class HitsterScorerComponent implements OnDestroy {
     this.remoteRoomError.set('');
 
     try {
+      const user = await this.remoteRoomService.ensureAuth();
       const code = this.remoteRoomService.generateRoomCode();
-      const playersData: RemotePlayerInfo[] = this.match().players.map((p) => ({
+      const firstPlayer = this.match().players[0];
+
+      const playersData: RemotePlayerInfo[] = this.match().players.map((p, idx) => ({
         id: p.id,
         name: p.name,
-        claimedByUid: null,
+        claimedByUid: idx === 0 ? user.uid : null,
+        claimedByName: idx === 0 ? p.name : undefined,
+        isMaster: idx === 0,
+        isLocalOnly: false,
         tokens: this.getAvailableTokens(p.id),
         timeline: this.getTimelineCardsForPlayer(p.id),
       }));
@@ -7841,6 +8125,9 @@ export class HitsterScorerComponent implements OnDestroy {
       );
 
       this.remoteRoomId.set(code);
+      if (firstPlayer) {
+        this.remoteRoomService.saveClaimedSession(code, firstPlayer.id);
+      }
       if (typeof window !== 'undefined' && window.localStorage) {
         window.localStorage.setItem(`hitster_master_room_${this.match().id}`, code);
       }
@@ -7960,11 +8247,14 @@ export class HitsterScorerComponent implements OnDestroy {
 
     const existingDoc = this.remoteRoomDoc();
     const playersData: RemotePlayerInfo[] = this.match().players.map((p) => {
-      const prevClaimed = existingDoc?.players?.find((ep) => ep.id === p.id)?.claimedByUid || null;
+      const prev = existingDoc?.players?.find((ep) => ep.id === p.id);
       return {
         id: p.id,
         name: p.name,
-        claimedByUid: prevClaimed,
+        claimedByUid: prev?.claimedByUid || null,
+        claimedByName: prev?.claimedByName,
+        isMaster: prev?.isMaster,
+        isLocalOnly: prev?.isLocalOnly,
         tokens: this.getAvailableTokens(p.id),
         timeline: this.getTimelineCardsForPlayer(p.id),
       };
@@ -7974,6 +8264,28 @@ export class HitsterScorerComponent implements OnDestroy {
       await this.remoteRoomService.updateRoomPlayers(code, playersData);
     } catch (e) {
       console.warn('Error syncing players to remote room:', e);
+    }
+  }
+
+  async selectMasterPlayer(playerId: string): Promise<void> {
+    const code = this.remoteRoomId();
+    if (!code) return;
+    try {
+      await this.remoteRoomService.setMasterPlayer(code, playerId);
+    } catch (err: any) {
+      console.error('Error al seleccionar anfitrión:', err);
+      this.remoteRoomError.set(err?.message || 'Error al seleccionar anfitrión');
+    }
+  }
+
+  async togglePlayerLocal(playerId: string, isLocalOnly: boolean): Promise<void> {
+    const code = this.remoteRoomId();
+    if (!code) return;
+    try {
+      await this.remoteRoomService.togglePlayerLocalOnly(code, playerId, isLocalOnly);
+    } catch (err: any) {
+      console.error('Error al cambiar modo de jugador:', err);
+      this.remoteRoomError.set(err?.message || 'Error al cambiar modo de jugador');
     }
   }
 

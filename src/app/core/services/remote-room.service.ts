@@ -24,6 +24,8 @@ export interface RemotePlayerInfo {
   claimedByName?: string;
   tokens: number;
   timeline: HitsterTimelineCard[];
+  isMaster?: boolean;
+  isLocalOnly?: boolean;
 }
 
 export interface RemoteTurnPublicTrack {
@@ -57,6 +59,7 @@ export interface RemoteRoomDoc {
   matchId: string;
   gameId: string;
   masterUid: string;
+  masterPlayerId?: string | null;
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
@@ -225,6 +228,10 @@ export class RemoteRoomService {
     const existing = await getDoc(roomRef);
     if (!existing.exists()) {
       roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId = existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
     }
 
     await setDoc(roomRef, roomPayload, { merge: true });
@@ -274,6 +281,75 @@ export class RemoteRoomService {
     if (!this.firestore) return;
     const cleanRoomId = roomId.toUpperCase().trim();
     const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(roomRef, {
+      players,
+      updatedAt: Date.now(),
+    });
+  }
+
+  /**
+   * MASTER: Asigna qué jugador de la partida es el Master (Anfitrión).
+   */
+  async setMasterPlayer(roomId: string, playerId: string): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const snap = await getDoc(roomRef);
+    if (!snap.exists()) return;
+
+    const data = snap.data() as RemoteRoomDoc;
+    const players = [...(data.players || [])];
+
+    players.forEach((p) => {
+      if (p.id === playerId) {
+        p.isMaster = true;
+        p.claimedByUid = user.uid;
+        p.claimedByName = p.name;
+        p.isLocalOnly = false;
+      } else if (p.isMaster || p.claimedByUid === user.uid) {
+        p.isMaster = false;
+        p.claimedByUid = null;
+        p.claimedByName = undefined;
+      }
+    });
+
+    await updateDoc(roomRef, {
+      masterPlayerId: playerId,
+      players,
+      updatedAt: Date.now(),
+    });
+
+    this.saveClaimedSession(cleanRoomId, playerId);
+  }
+
+  /**
+   * MASTER: Alterna si un jugador que no pudo conectarse juega en modo Local (en el dispositivo del Master).
+   */
+  async togglePlayerLocalOnly(roomId: string, playerId: string, isLocalOnly: boolean): Promise<void> {
+    await this.ensureAuth();
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const snap = await getDoc(roomRef);
+    if (!snap.exists()) return;
+
+    const data = snap.data() as RemoteRoomDoc;
+    const players = [...(data.players || [])];
+
+    const target = players.find((p) => p.id === playerId);
+    if (target) {
+      target.isLocalOnly = isLocalOnly;
+      if (isLocalOnly) {
+        if (!target.isMaster) {
+          target.claimedByUid = null;
+          target.claimedByName = undefined;
+        }
+      }
+    }
+
     await updateDoc(roomRef, {
       players,
       updatedAt: Date.now(),
@@ -375,6 +451,14 @@ export class RemoteRoomService {
 
         if (!targetPlayer) {
           throw new Error('El jugador no pertenece a esta partida.');
+        }
+
+        if (targetPlayer.isMaster && user.uid !== data.masterUid) {
+          throw new Error(`"${targetPlayer.name}" es el Anfitrión (Master) y juega en la mesa principal.`);
+        }
+
+        if (targetPlayer.isLocalOnly) {
+          throw new Error(`"${targetPlayer.name}" está configurado para jugar localmente en la mesa principal.`);
         }
 
         // Si ya está reclamado por otro UID diferente

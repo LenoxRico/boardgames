@@ -153,7 +153,9 @@ import { Unsubscribe } from 'firebase/firestore';
             <div class="players-grid">
               @for (player of currentRoom()?.players; track player.id) {
                 @let isMyDevice = player.claimedByUid === currentUserId();
-                @let isOccupied = player.claimedByUid && !isMyDevice;
+                @let isMasterSeat = !!player.isMaster;
+                @let isLocalSeat = !!player.isLocalOnly;
+                @let isOccupied = (!!player.claimedByUid && !isMyDevice) || isMasterSeat || isLocalSeat;
 
                 <button
                   type="button"
@@ -165,7 +167,7 @@ import { Unsubscribe } from 'firebase/firestore';
                 >
                   <div class="seat-avatar">
                     <span class="material-symbols-outlined">
-                      {{ isMyDevice ? 'verified_user' : isOccupied ? 'lock' : 'person' }}
+                      {{ isMyDevice ? 'verified_user' : isMasterSeat ? 'crown' : isLocalSeat ? 'desktop_windows' : isOccupied ? 'lock' : 'person' }}
                     </span>
                   </div>
 
@@ -177,6 +179,10 @@ import { Unsubscribe } from 'firebase/firestore';
                   <div class="seat-action">
                     @if (isMyDevice) {
                       <span class="badge-mine">¡Eres tú! ➔</span>
+                    } @else if (isMasterSeat) {
+                      <span class="badge-occupied badge-master">👑 Anfitrión</span>
+                    } @else if (isLocalSeat) {
+                      <span class="badge-occupied badge-local">💻 En Mesa</span>
                     } @else if (isOccupied) {
                       <span class="badge-occupied">Ocupado</span>
                     } @else {
