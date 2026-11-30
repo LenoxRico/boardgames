@@ -106,7 +106,9 @@ interface RevealedTrackDetails {
               <span class="pill-text">
                 {{
                   remoteRoomId()
-                    ? 'Sala #' + remoteRoomId() + (connectedPlayersCount() > 0 ? ' (' + connectedPlayersCount() + ' 📱)' : '')
+                    ? 'Sala #' +
+                      remoteRoomId() +
+                      (connectedPlayersCount() > 0 ? ' (' + connectedPlayersCount() + ' 📱)' : '')
                     : 'Sala Remota'
                 }}
               </span>
@@ -645,7 +647,9 @@ interface RevealedTrackDetails {
             (click)="confirmCurrentRound()"
           >
             <span class="material-symbols-outlined">check_circle</span>
-            <span>Confirmar Ronda {{ viewingRound() }} (Siguiente: {{ nextTurnPlayerName() }})</span>
+            <span
+              >Confirmar Ronda {{ viewingRound() }} (Siguiente: {{ nextTurnPlayerName() }})</span
+            >
           </button>
         }
 
@@ -665,15 +669,9 @@ interface RevealedTrackDetails {
       <!-- MODAL DE RESULTADOS FINALES / VICTORIA -->
       @if (showFinalResultsModal() || match().status === 'completed') {
         <div class="final-results-overlay">
-          <div
-            class="final-results-card"
-            [style.background-image]="gameTheme()?.gradient"
-          >
+          <div class="final-results-card" [style.background-image]="gameTheme()?.gradient">
             @if (gameTheme()?.bgImageUrl; as bg) {
-              <div
-                class="card-thematic-art"
-                [style.background-image]="'url(' + bg + ')'"
-              ></div>
+              <div class="card-thematic-art" [style.background-image]="'url(' + bg + ')'"></div>
             }
             <div class="results-header">
               <span class="trophy-badge">🏆</span>
@@ -690,7 +688,15 @@ interface RevealedTrackDetails {
                 <div class="podium-row" [class.winner-row]="item.rank === 1">
                   <div class="podium-left">
                     <span class="medal-icon">
-                      {{ item.rank === 1 ? '🥇' : item.rank === 2 ? '🥈' : item.rank === 3 ? '🥉' : item.rank + 'º' }}
+                      {{
+                        item.rank === 1
+                          ? '🥇'
+                          : item.rank === 2
+                            ? '🥈'
+                            : item.rank === 3
+                              ? '🥉'
+                              : item.rank + 'º'
+                      }}
                     </span>
                     <div class="podium-player">
                       <span class="podium-name font-bold">{{ player?.name }}</span>
@@ -700,7 +706,9 @@ interface RevealedTrackDetails {
                     </div>
                   </div>
                   <div class="podium-right">
-                    <span class="podium-score tabular-nums font-bold">{{ item.totalCards }} / {{ targetCards() }} canciones</span>
+                    <span class="podium-score tabular-nums font-bold"
+                      >{{ item.totalCards }} / {{ targetCards() }} canciones</span
+                    >
                     <span class="podium-tokens tabular-nums">🪙 {{ item.totalTokens }} fichas</span>
                   </div>
                 </div>
@@ -717,7 +725,11 @@ interface RevealedTrackDetails {
                 <span class="material-symbols-outlined">storefront</span>
                 <span>Volver al Catálogo</span>
               </button>
-              <button type="button" class="btn-secondary-action" (click)="toggleFinalResultsModal()">
+              <button
+                type="button"
+                class="btn-secondary-action"
+                (click)="toggleFinalResultsModal()"
+              >
                 <span class="material-symbols-outlined">visibility</span>
                 <span>Revisar Mesa</span>
               </button>
@@ -773,13 +785,18 @@ interface RevealedTrackDetails {
                 </div>
                 <h2 class="active-player-giant-name">{{ activeGuesserName() }}</h2>
                 <div class="active-player-tokens-pill">
-                  <span>🪙 {{ getAvailableTokens(effectiveActiveGuesserId()) }} fichas disponibles</span>
+                  <span
+                    >🪙 {{ getAvailableTokens(effectiveActiveGuesserId()) }} fichas
+                    disponibles</span
+                  >
                 </div>
               </div>
 
               <!-- Selector de Jugador Activo de este Turno -->
               <div class="dj-turn-selector">
-                <span class="turn-label">🎧 ¿Quién está jugando este turno? (Toca para cambiar)</span>
+                <span class="turn-label"
+                  >🎧 ¿Quién está jugando este turno? (Toca para cambiar)</span
+                >
                 <div class="turn-players-chips">
                   @for (p of match().players; track p.id) {
                     <button
@@ -1102,8 +1119,13 @@ interface RevealedTrackDetails {
                                 {{ isAudioLoading() ? 'hourglass_top' : 'shuffle' }}
                               </span>
                               <div class="fallback-btn-texts">
-                                <strong>{{ isAudioLoading() ? 'Buscando canción...' : 'Generar Canción Nueva' }}</strong>
-                                <span>No se pudo reproducir el audio oficial • Toca para sacar otra</span>
+                                <strong>{{
+                                  isAudioLoading() ? 'Buscando canción...' : 'Generar Canción Nueva'
+                                }}</strong>
+                                <span
+                                  >No se pudo reproducir el audio oficial • Toca para sacar
+                                  otra</span
+                                >
                               </div>
                             </button>
                           }
@@ -1132,7 +1154,9 @@ interface RevealedTrackDetails {
                       <div class="dj-modal-timeline-box">
                         <div class="dj-timeline-meta-row">
                           <div class="dj-timeline-title-left">
-                            <span class="material-symbols-outlined timeline-mini-icon">view_timeline</span>
+                            <span class="material-symbols-outlined timeline-mini-icon"
+                              >view_timeline</span
+                            >
                             <span class="dj-timeline-title">
                               Línea de Tiempo de <strong>{{ activeGuesserName() }}</strong>
                             </span>
@@ -1146,7 +1170,9 @@ interface RevealedTrackDetails {
                               type="button"
                               class="btn-quick-add-card"
                               (click)="openAddCardModal(effectiveActiveGuesserId())"
-                              title="Añadir carta manualmente a la línea de tiempo de {{ activeGuesserName() }}"
+                              title="Añadir carta manualmente a la línea de tiempo de {{
+                                activeGuesserName()
+                              }}"
                             >
                               <span class="material-symbols-outlined">add</span>
                               <span>Añadir</span>
@@ -1176,7 +1202,9 @@ interface RevealedTrackDetails {
                                   [title]="getSlotRangeDescription(0, pCards)"
                                 >
                                   <span class="material-symbols-outlined">
-                                    {{ activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add' }}
+                                    {{
+                                      activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add'
+                                    }}
                                   </span>
                                   <span class="slot-btn-label">
                                     {{ activeGuesserSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
@@ -1210,7 +1238,9 @@ interface RevealedTrackDetails {
                                     [title]="getSlotRangeDescription(0, pCards)"
                                   >
                                     <span class="material-symbols-outlined">
-                                      {{ activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add' }}
+                                      {{
+                                        activeGuesserSlot() === 0 ? 'check_circle' : 'playlist_add'
+                                      }}
                                     </span>
                                     <span class="slot-btn-label">
                                       {{ activeGuesserSlot() === 0 ? '✓ Mi Posición' : 'Colocar' }}
@@ -1224,12 +1254,20 @@ interface RevealedTrackDetails {
                                       class="btn-slot-challenged"
                                       [disabled]="isRevealed()"
                                       (click)="removeChallengeFromSlot(0)"
-                                      [title]="'Desafío de ' + getPlayerName(chId0) + ' (Toca para retirar)'"
+                                      [title]="
+                                        'Desafío de ' +
+                                        getPlayerName(chId0) +
+                                        ' (Toca para retirar)'
+                                      "
                                     >
                                       <span class="challenger-coin">🪙</span>
-                                      <span class="challenger-name">{{ getPlayerName(chId0) }}</span>
+                                      <span class="challenger-name">{{
+                                        getPlayerName(chId0)
+                                      }}</span>
                                       @if (!isRevealed()) {
-                                        <span class="material-symbols-outlined remove-icon">close</span>
+                                        <span class="material-symbols-outlined remove-icon"
+                                          >close</span
+                                        >
                                       }
                                     </button>
                                   } @else {
@@ -1248,7 +1286,9 @@ interface RevealedTrackDetails {
                                   <!-- Badge de resultado tras revelar -->
                                   @if (isRevealed()) {
                                     @if (isSlotCorrect(0)) {
-                                      <span class="slot-result-badge correct-badge">✓ Correcto</span>
+                                      <span class="slot-result-badge correct-badge"
+                                        >✓ Correcto</span
+                                      >
                                     } @else if (activeGuesserSlot() === 0) {
                                       <span class="slot-result-badge fail-badge">✗ Falló</span>
                                     }
@@ -1276,7 +1316,9 @@ interface RevealedTrackDetails {
                                       {{ card.cardId ? '#' + card.cardId : cIdx + 1 + 'ª' }}
                                     </span>
                                     @if (card.appleMusicUrl || card.spotifyUrl) {
-                                      <span class="card-has-audio-dot" title="Audio disponible">▶</span>
+                                      <span class="card-has-audio-dot" title="Audio disponible"
+                                        >▶</span
+                                      >
                                     }
                                   </div>
                                   <div class="card-year-highlight">
@@ -1303,7 +1345,9 @@ interface RevealedTrackDetails {
                               <div
                                 class="timeline-slot-interstice"
                                 [class.slot-active-chosen]="activeGuesserSlot() === cIdx + 1"
-                                [class.slot-revealed-correct]="isRevealed() && isSlotCorrect(cIdx + 1)"
+                                [class.slot-revealed-correct]="
+                                  isRevealed() && isSlotCorrect(cIdx + 1)
+                                "
                               >
                                 <!-- Botón 1: Colocar Canción (Jugador en Turno) -->
                                 <button
@@ -1315,10 +1359,16 @@ interface RevealedTrackDetails {
                                   [title]="getSlotRangeDescription(cIdx + 1, pCards)"
                                 >
                                   <span class="material-symbols-outlined">
-                                    {{ activeGuesserSlot() === cIdx + 1 ? 'check_circle' : 'playlist_add' }}
+                                    {{
+                                      activeGuesserSlot() === cIdx + 1
+                                        ? 'check_circle'
+                                        : 'playlist_add'
+                                    }}
                                   </span>
                                   <span class="slot-btn-label">
-                                    {{ activeGuesserSlot() === cIdx + 1 ? '✓ Mi Posición' : 'Colocar' }}
+                                    {{
+                                      activeGuesserSlot() === cIdx + 1 ? '✓ Mi Posición' : 'Colocar'
+                                    }}
                                   </span>
                                 </button>
 
@@ -1329,12 +1379,20 @@ interface RevealedTrackDetails {
                                     class="btn-slot-challenged"
                                     [disabled]="isRevealed()"
                                     (click)="removeChallengeFromSlot(cIdx + 1)"
-                                    [title]="'Desafío de ' + getPlayerName(chIdNext) + ' (Toca para retirar)'"
+                                    [title]="
+                                      'Desafío de ' +
+                                      getPlayerName(chIdNext) +
+                                      ' (Toca para retirar)'
+                                    "
                                   >
                                     <span class="challenger-coin">🪙</span>
-                                    <span class="challenger-name">{{ getPlayerName(chIdNext) }}</span>
+                                    <span class="challenger-name">{{
+                                      getPlayerName(chIdNext)
+                                    }}</span>
                                     @if (!isRevealed()) {
-                                      <span class="material-symbols-outlined remove-icon">close</span>
+                                      <span class="material-symbols-outlined remove-icon"
+                                        >close</span
+                                      >
                                     }
                                   </button>
                                 } @else {
@@ -1394,15 +1452,19 @@ interface RevealedTrackDetails {
                         </div>
                         <h4 class="spoiler-title">Información Oculta</h4>
                         <p class="spoiler-desc">
-                          El jugador activo <strong>{{ activeGuesserName() }}</strong> debe seleccionar
-                          con el botón <strong>Colocar</strong> la posición donde encaja la canción en su línea de tiempo.
-                          Los rivales pueden desafiar con <strong>🪙 Desafiar</strong> en las demás posiciones antes de revelar.
+                          El jugador activo <strong>{{ activeGuesserName() }}</strong> debe
+                          seleccionar con el botón <strong>Colocar</strong> la posición donde encaja
+                          la canción en su línea de tiempo. Los rivales pueden desafiar con
+                          <strong>🪙 Desafiar</strong> en las demás posiciones antes de revelar.
                         </p>
 
                         @if (activeGuesserSlot() === null) {
                           <div class="slot-pending-alert">
                             <span class="material-symbols-outlined">touch_app</span>
-                            <span>Selecciona una posición en el timeline arriba para colocar la canción</span>
+                            <span
+                              >Selecciona una posición en el timeline arriba para colocar la
+                              canción</span
+                            >
                           </div>
                         }
 
@@ -1413,7 +1475,11 @@ interface RevealedTrackDetails {
                           (click)="revealTrackDetails()"
                         >
                           <span class="material-symbols-outlined">visibility</span>
-                          <span>{{ activeGuesserSlot() === null ? 'Elige posición en el timeline para Revelar' : 'Revelar Canción y Año' }}</span>
+                          <span>{{
+                            activeGuesserSlot() === null
+                              ? 'Elige posición en el timeline para Revelar'
+                              : 'Revelar Canción y Año'
+                          }}</span>
                         </button>
                       </div>
                     } @else {
@@ -1478,14 +1544,20 @@ interface RevealedTrackDetails {
                               </span>
                               <div class="hero-status-texts">
                                 <h4>
-                                  {{ summary.activeWon ? '¡Colocación Correcta!' : 'Colocación Incorrecta' }}
+                                  {{
+                                    summary.activeWon
+                                      ? '¡Colocación Correcta!'
+                                      : 'Colocación Incorrecta'
+                                  }}
                                 </h4>
                                 <p>
                                   La canción es del año <strong>{{ summary.actualYear }}</strong>.
                                   @if (summary.activeWon) {
-                                    <strong>{{ activeGuesserName() }}</strong> acertó la posición en su línea de tiempo (+1 Carta).
+                                    <strong>{{ activeGuesserName() }}</strong> acertó la posición en
+                                    su línea de tiempo (+1 Carta).
                                   } @else {
-                                    <strong>{{ activeGuesserName() }}</strong> no acertó la posición en su línea de tiempo.
+                                    <strong>{{ activeGuesserName() }}</strong> no acertó la posición
+                                    en su línea de tiempo.
                                   }
                                 </p>
                               </div>
@@ -1497,7 +1569,9 @@ interface RevealedTrackDetails {
                                   <div class="challenge-win-alert">
                                     <span class="material-symbols-outlined">military_tech</span>
                                     <span>
-                                      <strong>¡{{ getPlayerName(winRivalId) }}</strong> acertó su desafío: se roba la carta para su línea de tiempo (+1 Carta, gasta 1 ficha 🪙).
+                                      <strong>¡{{ getPlayerName(winRivalId) }}</strong> acertó su
+                                      desafío: se roba la carta para su línea de tiempo (+1 Carta,
+                                      gasta 1 ficha 🪙).
                                     </span>
                                   </div>
                                 }
@@ -1506,7 +1580,9 @@ interface RevealedTrackDetails {
                                     <span class="material-symbols-outlined">trending_down</span>
                                     <span>
                                       Desafíos fallidos (pierden 1 ficha 🪙):
-                                      <strong>{{ getLosingRivalsText(summary.losingRivalIds) }}</strong>.
+                                      <strong>{{
+                                        getLosingRivalsText(summary.losingRivalIds)
+                                      }}</strong>.
                                     </span>
                                   </div>
                                 }
@@ -1534,14 +1610,21 @@ interface RevealedTrackDetails {
                             >
                               <div class="resolve-btn-content">
                                 <span class="material-symbols-outlined resolve-icon">
-                                  {{ placementOutcome() === 'success' ? 'check_circle' : 'add_circle' }}
+                                  {{
+                                    placementOutcome() === 'success' ? 'check_circle' : 'add_circle'
+                                  }}
                                 </span>
                                 <div class="resolve-btn-text">
                                   <span class="resolve-main-label">✅ ¡Correcto!</span>
-                                  <span class="resolve-sub-label">+1 Carta para {{ activeGuesserName() }}</span>
+                                  <span class="resolve-sub-label"
+                                    >+1 Carta para {{ activeGuesserName() }}</span
+                                  >
                                 </div>
                               </div>
-                              <span class="resolve-badge" [class.badge-active]="placementOutcome() === 'success'">
+                              <span
+                                class="resolve-badge"
+                                [class.badge-active]="placementOutcome() === 'success'"
+                              >
                                 {{ placementOutcome() === 'success' ? '✓ Marcado' : 'Seleccionar' }}
                               </span>
                             </button>
@@ -1561,7 +1644,10 @@ interface RevealedTrackDetails {
                                   <span class="resolve-sub-label">Carta descartada al pozo</span>
                                 </div>
                               </div>
-                              <span class="resolve-badge" [class.badge-active]="placementOutcome() === 'fail'">
+                              <span
+                                class="resolve-badge"
+                                [class.badge-active]="placementOutcome() === 'fail'"
+                              >
                                 {{ placementOutcome() === 'fail' ? '✓ Descarte' : 'Seleccionar' }}
                               </span>
                             </button>
@@ -1570,7 +1656,9 @@ interface RevealedTrackDetails {
                           <!-- 2. Desafío de Rivales con Ficha Hitster -->
                           <div class="rival-challenge-section">
                             <div class="sub-section-header">
-                              <span class="material-symbols-outlined sub-section-icon">crisis_alert</span>
+                              <span class="material-symbols-outlined sub-section-icon"
+                                >crisis_alert</span
+                              >
                               <span class="sub-section-label"
                                 >¿Algún rival desafió la colocación con su ficha?</span
                               >
@@ -1578,11 +1666,16 @@ interface RevealedTrackDetails {
 
                             <div class="rival-challenge-list">
                               @for (rival of rivalPlayers(); track rival.id) {
-                                <div class="rival-challenge-card" [class.has-selection]="!!rivalOutcomes()[rival.id]">
+                                <div
+                                  class="rival-challenge-card"
+                                  [class.has-selection]="!!rivalOutcomes()[rival.id]"
+                                >
                                   <!-- Fila Superior: Nombre del Participante -->
                                   <div class="rival-card-top">
                                     <div class="rival-name-group">
-                                      <span class="material-symbols-outlined rival-avatar-icon">person</span>
+                                      <span class="material-symbols-outlined rival-avatar-icon"
+                                        >person</span
+                                      >
                                       <span class="rival-name">{{ rival.name }}</span>
                                     </div>
 
@@ -1592,7 +1685,11 @@ interface RevealedTrackDetails {
                                         [class.pill-win]="outcome === 'win'"
                                         [class.pill-lose]="outcome === 'lose'"
                                       >
-                                        {{ outcome === 'win' ? '🎯 Robó carta (-1 🪙)' : '💥 Falló desafío (-1 🪙)' }}
+                                        {{
+                                          outcome === 'win'
+                                            ? '🎯 Robó carta (-1 🪙)'
+                                            : '💥 Falló desafío (-1 🪙)'
+                                        }}
                                       </span>
                                     }
                                   </div>
@@ -1605,32 +1702,50 @@ interface RevealedTrackDetails {
                                       title="Fichas Hitster disponibles para desafiar"
                                     >
                                       <span class="token-coin">🪙</span>
-                                      <span class="token-count-num">{{ getAvailableTokens(rival.id) }}</span>
-                                      <span class="token-count-label">{{ getAvailableTokens(rival.id) === 1 ? 'ficha' : 'fichas' }}</span>
+                                      <span class="token-count-num">{{
+                                        getAvailableTokens(rival.id)
+                                      }}</span>
+                                      <span class="token-count-label">{{
+                                        getAvailableTokens(rival.id) === 1 ? 'ficha' : 'fichas'
+                                      }}</span>
                                     </div>
 
                                     <div class="challenge-actions-group">
                                       <button
                                         type="button"
                                         class="btn-rival-action btn-rival-win"
-                                        [class.selected-action]="rivalOutcomes()[rival.id] === 'win'"
-                                        [disabled]="getAvailableTokens(rival.id) <= 0 && rivalOutcomes()[rival.id] !== 'win'"
+                                        [class.selected-action]="
+                                          rivalOutcomes()[rival.id] === 'win'
+                                        "
+                                        [disabled]="
+                                          getAvailableTokens(rival.id) <= 0 &&
+                                          rivalOutcomes()[rival.id] !== 'win'
+                                        "
                                         (click)="awardStolenCardToRival(rival.id)"
                                         title="Robó la carta con éxito (+1 carta, -1 ficha)"
                                       >
-                                        <span class="material-symbols-outlined action-icon">track_changes</span>
+                                        <span class="material-symbols-outlined action-icon"
+                                          >track_changes</span
+                                        >
                                         <span>Acertó (+1 🎵, -1 🪙)</span>
                                       </button>
 
                                       <button
                                         type="button"
                                         class="btn-rival-action btn-rival-lose"
-                                        [class.selected-action]="rivalOutcomes()[rival.id] === 'lose'"
-                                        [disabled]="getAvailableTokens(rival.id) <= 0 && rivalOutcomes()[rival.id] !== 'lose'"
+                                        [class.selected-action]="
+                                          rivalOutcomes()[rival.id] === 'lose'
+                                        "
+                                        [disabled]="
+                                          getAvailableTokens(rival.id) <= 0 &&
+                                          rivalOutcomes()[rival.id] !== 'lose'
+                                        "
                                         (click)="penalizeRivalToken(rival.id)"
                                         title="Desafío erróneo (pierde 1 ficha Hitster)"
                                       >
-                                        <span class="material-symbols-outlined action-icon">close</span>
+                                        <span class="material-symbols-outlined action-icon"
+                                          >close</span
+                                        >
                                         <span>Falló (-1 🪙)</span>
                                       </button>
 
@@ -1641,7 +1756,9 @@ interface RevealedTrackDetails {
                                           (click)="clearRivalChallenge(rival.id)"
                                           title="Limpiar selección de desafío"
                                         >
-                                          <span class="material-symbols-outlined action-icon">restart_alt</span>
+                                          <span class="material-symbols-outlined action-icon"
+                                            >restart_alt</span
+                                          >
                                           <span>Limpiar</span>
                                         </button>
                                       }
@@ -1665,21 +1782,31 @@ interface RevealedTrackDetails {
                                   {{ bonusTokenAwarded() ? 'stars' : 'star' }}
                                 </span>
                                 <div class="bonus-text-col">
-                                  <span class="bonus-title">⭐ Supo Artista y Título (+1 Ficha 🪙)</span>
+                                  <span class="bonus-title"
+                                    >⭐ Supo Artista y Título (+1 Ficha 🪙)</span
+                                  >
                                   <span class="bonus-sub">
                                     {{
                                       bonusTokenAwarded()
-                                        ? '✓ Bonificación otorgada a ' + activeGuesserName() + ' (toca para desmarcar)'
+                                        ? '✓ Bonificación otorgada a ' +
+                                          activeGuesserName() +
+                                          ' (toca para desmarcar)'
                                         : 'Bonificación si adivinó artista y título exactos'
                                     }}
                                   </span>
                                 </div>
                               </div>
                               <div class="bonus-btn-right">
-                                <span class="bonus-toggle-badge" [class.badge-active]="bonusTokenAwarded()">
+                                <span
+                                  class="bonus-toggle-badge"
+                                  [class.badge-active]="bonusTokenAwarded()"
+                                >
                                   {{ bonusTokenAwarded() ? '✓ Aplicado' : '+1 🪙' }}
                                 </span>
-                                <span class="bonus-total-chip" title="Fichas totales de {{ activeGuesserName() }}">
+                                <span
+                                  class="bonus-total-chip"
+                                  title="Fichas totales de {{ activeGuesserName() }}"
+                                >
                                   🪙 {{ getAvailableTokens(effectiveActiveGuesserId()) }}
                                 </span>
                               </div>
@@ -1695,7 +1822,10 @@ interface RevealedTrackDetails {
                               (click)="nextDigitalTurn()"
                             >
                               <span class="material-symbols-outlined">shuffle</span>
-                              <span>🎲 Confirmar Ronda y Siguiente Canción (Turno de: {{ nextTurnPlayerName() }})</span>
+                              <span
+                                >🎲 Confirmar Ronda y Siguiente Canción (Turno de:
+                                {{ nextTurnPlayerName() }})</span
+                              >
                             </button>
                           } @else {
                             <button
@@ -1704,7 +1834,10 @@ interface RevealedTrackDetails {
                               (click)="nextPhysicalTurn()"
                             >
                               <span class="material-symbols-outlined">skip_next</span>
-                              <span>Confirmar Ronda y Escanear Siguiente (Turno de: {{ nextTurnPlayerName() }})</span>
+                              <span
+                                >Confirmar Ronda y Escanear Siguiente (Turno de:
+                                {{ nextTurnPlayerName() }})</span
+                              >
                             </button>
                           }
                           <button type="button" class="btn-done-dj" (click)="closeDjModal()">
@@ -2196,7 +2329,12 @@ interface RevealedTrackDetails {
                 <div>
                   <h4>¿Quién desafía en esta posición?</h4>
                   <p class="challenge-slot-desc">
-                    {{ getSlotRangeDescription(slotIdx, getTimelineCardsForPlayer(effectiveActiveGuesserId())) }}
+                    {{
+                      getSlotRangeDescription(
+                        slotIdx,
+                        getTimelineCardsForPlayer(effectiveActiveGuesserId())
+                      )
+                    }}
                   </p>
                 </div>
               </div>
@@ -2305,7 +2443,9 @@ interface RevealedTrackDetails {
                 </div>
                 <div class="remote-title-text">
                   <h3 class="modal-title">Sala Multijugador Remota</h3>
-                  <span class="modal-subtitle">Conecta los móviles de los jugadores a esta mesa</span>
+                  <span class="modal-subtitle"
+                    >Conecta los móviles de los jugadores a esta mesa</span
+                  >
                 </div>
               </div>
             </div>
@@ -2328,21 +2468,30 @@ interface RevealedTrackDetails {
                     <span class="material-symbols-outlined">headphones</span>
                     <div>
                       <strong>Audio Privado en Celular</strong>
-                      <p>Cada jugador escucha en su teléfono únicamente la canción que le toca adivinar.</p>
+                      <p>
+                        Cada jugador escucha en su teléfono únicamente la canción que le toca
+                        adivinar.
+                      </p>
                     </div>
                   </div>
                   <div class="feature-item">
                     <span class="material-symbols-outlined">visibility_off</span>
                     <div>
                       <strong>Protección Total Anti-Spoilers</strong>
-                      <p>Nadie verá el título, artista ni año hasta que tú pulses "Revelar" en esta mesa.</p>
+                      <p>
+                        Nadie verá el título, artista ni año hasta que tú pulses "Revelar" en esta
+                        mesa.
+                      </p>
                     </div>
                   </div>
                   <div class="feature-item">
                     <span class="material-symbols-outlined">crisis_alert</span>
                     <div>
                       <strong>Desafíos en Tiempo Real</strong>
-                      <p>Los rivales pueden apostar fichas Hitster desde su móvil y ver el timeline del jugador activo.</p>
+                      <p>
+                        Los rivales pueden apostar fichas Hitster desde su móvil y ver el timeline
+                        del jugador activo.
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -2360,7 +2509,9 @@ interface RevealedTrackDetails {
                   (click)="createRemoteRoom()"
                 >
                   <span class="material-symbols-outlined">add_to_queue</span>
-                  <span>{{ isCreatingRoom() ? 'Creando Sala...' : 'Crear Sala Remota Ahora' }}</span>
+                  <span>{{
+                    isCreatingRoom() ? 'Creando Sala...' : 'Crear Sala Remota Ahora'
+                  }}</span>
                   <span class="hero-beta-tag">BETA</span>
                 </button>
               </div>
@@ -2390,7 +2541,8 @@ interface RevealedTrackDetails {
                     <div class="qr-loading-placeholder">Generando QR...</div>
                   }
                   <span class="qr-instruction">
-                    📱 Los jugadores pueden escanear este código QR con la cámara de su celular para unirse
+                    📱 Los jugadores pueden escanear este código QR con la cámara de su celular para
+                    unirse
                   </span>
                 </div>
 
@@ -2402,11 +2554,7 @@ interface RevealedTrackDetails {
                     readonly
                     [value]="getJoinRoomUrl()"
                   />
-                  <button
-                    type="button"
-                    class="btn-copy-link"
-                    (click)="copyJoinLink()"
-                  >
+                  <button type="button" class="btn-copy-link" (click)="copyJoinLink()">
                     <span class="material-symbols-outlined">
                       {{ copiedLinkNotice() ? 'check' : 'link' }}
                     </span>
@@ -2420,7 +2568,9 @@ interface RevealedTrackDetails {
                     <span class="selection-box-icon">👑</span>
                     <div class="selection-box-text">
                       <span class="selection-box-title">¿Qué jugador eres tú (Anfitrión)?</span>
-                      <span class="selection-box-subtitle">Jugarás directamente desde este dispositivo (mesa principal)</span>
+                      <span class="selection-box-subtitle"
+                        >Jugarás directamente desde este dispositivo (mesa principal)</span
+                      >
                     </div>
                   </div>
 
@@ -2512,7 +2662,9 @@ interface RevealedTrackDetails {
                                 title="Permitir que este jugador se conecte desde su celular"
                                 (click)="togglePlayerLocal(p.id, false)"
                               >
-                                <span class="material-symbols-outlined action-icon">smartphone</span>
+                                <span class="material-symbols-outlined action-icon"
+                                  >smartphone</span
+                                >
                                 <span>Habilitar móvil</span>
                               </button>
                             } @else {
@@ -2522,7 +2674,9 @@ interface RevealedTrackDetails {
                                 title="Si no puede conectarse con su celular, cámbialo a modo local en esta pantalla"
                                 (click)="togglePlayerLocal(p.id, true)"
                               >
-                                <span class="material-symbols-outlined action-icon">desktop_windows</span>
+                                <span class="material-symbols-outlined action-icon"
+                                  >desktop_windows</span
+                                >
                                 <span>Jugar en mesa</span>
                               </button>
                             }
@@ -2537,11 +2691,7 @@ interface RevealedTrackDetails {
 
                 <!-- Botón Comenzar al final del modal -->
                 <div class="remote-modal-footer">
-                  <button
-                    type="button"
-                    class="btn-start-remote-match"
-                    (click)="startRemoteGame()"
-                  >
+                  <button type="button" class="btn-start-remote-match" (click)="startRemoteGame()">
                     <span class="material-symbols-outlined">play_circle</span>
                     <span>Comenzar</span>
                   </button>
@@ -4157,7 +4307,11 @@ interface RevealedTrackDetails {
 
       /* Banner Prominente del Jugador en Turno */
       .dj-active-player-banner {
-        background: linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(139, 92, 246, 0.15) 100%);
+        background: linear-gradient(
+          135deg,
+          rgba(236, 72, 153, 0.15) 0%,
+          rgba(139, 92, 246, 0.15) 100%
+        );
         border: 2px solid rgba(236, 72, 153, 0.4);
         border-radius: var(--radius-xl);
         padding: var(--space-md);
@@ -5159,7 +5313,11 @@ interface RevealedTrackDetails {
         gap: 10px;
         padding: 8px 14px;
         border-radius: var(--radius-lg);
-        background: linear-gradient(135deg, rgba(236, 72, 153, 0.15) 0%, rgba(139, 92, 246, 0.2) 100%);
+        background: linear-gradient(
+          135deg,
+          rgba(236, 72, 153, 0.15) 0%,
+          rgba(139, 92, 246, 0.2) 100%
+        );
         border: 1px solid rgba(236, 72, 153, 0.4);
         color: var(--color-text-primary);
         font-size: 12px;
@@ -5169,7 +5327,11 @@ interface RevealedTrackDetails {
       }
 
       .btn-fallback-new-song:hover:not(:disabled) {
-        background: linear-gradient(135deg, rgba(236, 72, 153, 0.25) 0%, rgba(139, 92, 246, 0.3) 100%);
+        background: linear-gradient(
+          135deg,
+          rgba(236, 72, 153, 0.25) 0%,
+          rgba(139, 92, 246, 0.3) 100%
+        );
         border-color: #ec4899;
         transform: translateY(-1px);
         box-shadow: 0 4px 12px rgba(236, 72, 153, 0.2);
@@ -6324,7 +6486,11 @@ interface RevealedTrackDetails {
       }
 
       .btn-bonus-token.selected-action {
-        background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(217, 119, 6, 0.28) 100%) !important;
+        background: linear-gradient(
+          135deg,
+          rgba(245, 158, 11, 0.22) 0%,
+          rgba(217, 119, 6, 0.28) 100%
+        ) !important;
         border: 2px solid #f59e0b !important;
         box-shadow: 0 4px 16px rgba(245, 158, 11, 0.35) !important;
       }
@@ -7135,7 +7301,7 @@ interface RevealedTrackDetails {
       }
 
       .remote-room-close-btn {
-        position: absolute;
+        position: absolute !important;
         top: 16px;
         right: 16px;
         width: 38px;
@@ -7738,7 +7904,9 @@ export class HitsterScorerComponent implements OnDestroy {
     const current = this.currentMatchRound();
     const maxRound = Math.max(
       current,
-      this.match().rounds.length > 0 ? Math.max(...this.match().rounds.map((r) => r.roundNumber)) : 1
+      this.match().rounds.length > 0
+        ? Math.max(...this.match().rounds.map((r) => r.roundNumber))
+        : 1,
     );
     const hasRound0 = this.match().rounds.some((r) => r.roundNumber === 0);
     const nums: number[] = [];
@@ -7952,7 +8120,7 @@ export class HitsterScorerComponent implements OnDestroy {
       m.cumulativeScores,
       m.rounds.length,
       m.config,
-      tokensByPlayer
+      tokensByPlayer,
     );
   });
 
@@ -8120,7 +8288,12 @@ export class HitsterScorerComponent implements OnDestroy {
         } else if (!m.config?.isDigitalMode && m.config?.cardCountry) {
           const cCountry = m.config.cardCountry;
           this.selectedCardCountry.set(cCountry);
-          if (cCountry === 'latino' || cCountry === 'us' || cCountry === 'es' || cCountry === 'all') {
+          if (
+            cCountry === 'latino' ||
+            cCountry === 'us' ||
+            cCountry === 'es' ||
+            cCountry === 'all'
+          ) {
             this.digitalDeck.set(cCountry);
           }
         } else if (m.config?.digitalDeckEdition) {
@@ -8248,7 +8421,7 @@ export class HitsterScorerComponent implements OnDestroy {
         code,
         this.match(),
         playersData,
-        initialTurnState
+        initialTurnState,
       );
 
       this.remoteRoomId.set(code);
@@ -8323,21 +8496,22 @@ export class HitsterScorerComponent implements OnDestroy {
       status: this.isRevealed()
         ? 'revealed'
         : this.activeGuesserSlot() !== null
-        ? 'slot_chosen'
-        : 'playing_song',
-      publicTrackInfo: this.isRevealed() && this.revealedTrack()
-        ? {
-            hasAudio: true,
-            durationSeconds: 30,
-            title: this.revealedTrack()?.title,
-            artist: this.revealedTrack()?.artist,
-            year: this.revealedTrack()?.year,
-            albumArt: this.revealedTrack()?.albumArt,
-          }
-        : {
-            hasAudio: Boolean(this.currentItunesPreviewUrl()),
-            durationSeconds: 30,
-          },
+          ? 'slot_chosen'
+          : 'playing_song',
+      publicTrackInfo:
+        this.isRevealed() && this.revealedTrack()
+          ? {
+              hasAudio: true,
+              durationSeconds: 30,
+              title: this.revealedTrack()?.title,
+              artist: this.revealedTrack()?.artist,
+              year: this.revealedTrack()?.year,
+              albumArt: this.revealedTrack()?.albumArt,
+            }
+          : {
+              hasAudio: Boolean(this.currentItunesPreviewUrl()),
+              durationSeconds: 30,
+            },
       activeGuesserSlot: this.activeGuesserSlot(),
       slotChallenges: this.slotChallenges(),
       resolutionSummary: this.turnEvaluationSummary()
@@ -8497,8 +8671,14 @@ export class HitsterScorerComponent implements OnDestroy {
     this.initDraftForRound(r);
   }
 
-  private initDraftForRound(roundNum: number, matchOverride?: MatchRecord<HitsterConfig, HitsterRoundInput>): void {
-    const m = matchOverride || (this.matchManager.currentMatch() as MatchRecord<HitsterConfig, HitsterRoundInput>) || this.match();
+  private initDraftForRound(
+    roundNum: number,
+    matchOverride?: MatchRecord<HitsterConfig, HitsterRoundInput>,
+  ): void {
+    const m =
+      matchOverride ||
+      (this.matchManager.currentMatch() as MatchRecord<HitsterConfig, HitsterRoundInput>) ||
+      this.match();
     if (roundNum === m.currentRound) {
       if (m.currentDraftRoundData && Object.keys(m.currentDraftRoundData).length > 0) {
         this.draftInputs.set(JSON.parse(JSON.stringify(m.currentDraftRoundData)));
@@ -9611,7 +9791,7 @@ export class HitsterScorerComponent implements OnDestroy {
     if (this.activeGuesserSlot() === slotIndex) return true;
 
     const eligibleRivals = this.rivalPlayers().filter(
-      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id)
+      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id),
     );
     return eligibleRivals.length === 0;
   }
@@ -9636,7 +9816,7 @@ export class HitsterScorerComponent implements OnDestroy {
       return 'No puedes desafiar en la posición elegida por el jugador en turno';
     }
     const eligibleRivals = this.rivalPlayers().filter(
-      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id)
+      (r) => this.getAvailableTokens(r.id) > 0 && !this.isRivalAlreadyChallenging(r.id),
     );
     if (eligibleRivals.length === 0) {
       return 'Ningún rival tiene fichas disponibles para desafiar';
