@@ -6,7 +6,6 @@ import {
   HitsterRoundResult,
 } from './hitster.engine';
 import { HITSTER_RULES } from './hitster.rules';
-import { HitsterScorerComponent } from './components/hitster-scorer.component';
 
 export const HITSTER_DEFINITION: GameDefinition<
   HitsterConfig,
@@ -117,5 +116,6 @@ export const HITSTER_DEFINITION: GameDefinition<
   ],
   rules: HITSTER_RULES,
   engine: new HitsterEngine(),
-  scorerComponent: HitsterScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/hitster-scorer.component').then((m) => m.HitsterScorerComponent),
 };

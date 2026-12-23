@@ -6,7 +6,6 @@ import {
   TwentyQRoundResult,
 } from './twenty-questions.engine';
 import { TWENTY_Q_RULES } from './twenty-questions.rules';
-import { TwentyQuestionsScorerComponent } from './components/twenty-questions-scorer.component';
 
 export const TWENTY_QUESTIONS_DEFINITION: GameDefinition<
   TwentyQConfig,
@@ -75,5 +74,6 @@ export const TWENTY_QUESTIONS_DEFINITION: GameDefinition<
   ],
   rules: TWENTY_Q_RULES,
   engine: new TwentyQuestionsEngine(),
-  scorerComponent: TwentyQuestionsScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/twenty-questions-scorer.component').then((m) => m.TwentyQuestionsScorerComponent),
 };

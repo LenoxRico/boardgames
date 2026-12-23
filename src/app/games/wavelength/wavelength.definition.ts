@@ -6,7 +6,6 @@ import {
   WavelengthRoundResult,
 } from './wavelength.engine';
 import { WAVELENGTH_RULES } from './wavelength.rules';
-import { WavelengthScorerComponent } from './components/wavelength-scorer.component';
 
 export const WAVELENGTH_DEFINITION: GameDefinition<
   WavelengthConfig,
@@ -101,5 +100,6 @@ export const WAVELENGTH_DEFINITION: GameDefinition<
   ],
   rules: WAVELENGTH_RULES,
   engine: new WavelengthEngine(),
-  scorerComponent: WavelengthScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/wavelength-scorer.component').then((m) => m.WavelengthScorerComponent),
 };

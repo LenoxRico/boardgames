@@ -6,7 +6,6 @@ import {
   BrokenPhoneRoundResult,
 } from './broken-phone.engine';
 import { BROKEN_PHONE_RULES } from './broken-phone.rules';
-import { BrokenPhoneScorerComponent } from './components/broken-phone-scorer.component';
 
 export const BROKEN_PHONE_DEFINITION: GameDefinition<
   BrokenPhoneConfig,
@@ -75,5 +74,6 @@ export const BROKEN_PHONE_DEFINITION: GameDefinition<
   ],
   rules: BROKEN_PHONE_RULES,
   engine: new BrokenPhoneEngine(),
-  scorerComponent: BrokenPhoneScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/broken-phone-scorer.component').then((m) => m.BrokenPhoneScorerComponent),
 };

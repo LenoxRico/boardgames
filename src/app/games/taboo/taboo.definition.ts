@@ -6,7 +6,6 @@ import {
   TabooRoundResult,
 } from './taboo.engine';
 import { TABOO_RULES } from './taboo.rules';
-import { TabooScorerComponent } from './components/taboo-scorer.component';
 
 export const TABOO_DEFINITION: GameDefinition<
   TabooConfig,
@@ -91,5 +90,6 @@ export const TABOO_DEFINITION: GameDefinition<
   ],
   rules: TABOO_RULES,
   engine: new TabooEngine(),
-  scorerComponent: TabooScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/taboo-scorer.component').then((m) => m.TabooScorerComponent),
 };

@@ -6,7 +6,6 @@ import {
   TriviaRoundResult,
 } from './quick-trivia.engine';
 import { QUICK_TRIVIA_RULES } from './quick-trivia.rules';
-import { QuickTriviaScorerComponent } from './components/quick-trivia-scorer.component';
 
 export const QUICK_TRIVIA_DEFINITION: GameDefinition<
   TriviaConfig,
@@ -112,5 +111,6 @@ export const QUICK_TRIVIA_DEFINITION: GameDefinition<
   ],
   rules: QUICK_TRIVIA_RULES,
   engine: new QuickTriviaEngine(),
-  scorerComponent: QuickTriviaScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/quick-trivia-scorer.component').then((m) => m.QuickTriviaScorerComponent),
 };

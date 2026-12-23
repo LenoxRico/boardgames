@@ -6,7 +6,6 @@ import {
   SamoaRoundResult,
 } from './samoa.engine';
 import { SAMOA_RULES } from './samoa.rules';
-import { SamoaScorerComponent } from './components/samoa-scorer.component';
 
 export const SAMOA_DEFINITION: GameDefinition<
   SamoaConfig,
@@ -64,5 +63,6 @@ export const SAMOA_DEFINITION: GameDefinition<
   ],
   rules: SAMOA_RULES,
   engine: new SamoaEngine(),
-  scorerComponent: SamoaScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/samoa-scorer.component').then((m) => m.SamoaScorerComponent),
 };

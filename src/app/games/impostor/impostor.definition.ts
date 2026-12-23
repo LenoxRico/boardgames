@@ -6,7 +6,6 @@ import {
   ImpostorRoundResult,
 } from './impostor.engine';
 import { IMPOSTOR_RULES } from './impostor.rules';
-import { ImpostorScorerComponent } from './components/impostor-scorer.component';
 
 export const IMPOSTOR_DEFINITION: GameDefinition<
   ImpostorConfig,
@@ -152,5 +151,6 @@ export const IMPOSTOR_DEFINITION: GameDefinition<
   ],
   rules: IMPOSTOR_RULES,
   engine: new ImpostorEngine(),
-  scorerComponent: ImpostorScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/impostor-scorer.component').then((m) => m.ImpostorScorerComponent),
 };

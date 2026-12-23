@@ -6,7 +6,6 @@ import {
   CodenamesRoundResult,
 } from './codenames.engine';
 import { CODENAMES_RULES } from './codenames.rules';
-import { CodenamesScorerComponent } from './components/codenames-scorer.component';
 
 export const CODENAMES_DEFINITION: GameDefinition<
   CodenamesConfig,
@@ -74,5 +73,6 @@ export const CODENAMES_DEFINITION: GameDefinition<
   ],
   rules: CODENAMES_RULES,
   engine: new CodenamesEngine(),
-  scorerComponent: CodenamesScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/codenames-scorer.component').then((m) => m.CodenamesScorerComponent),
 };

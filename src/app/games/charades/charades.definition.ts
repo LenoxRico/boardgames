@@ -6,7 +6,6 @@ import {
   CharadesRoundResult,
 } from './charades.engine';
 import { CHARADES_RULES } from './charades.rules';
-import { CharadesScorerComponent } from './components/charades-scorer.component';
 
 export const CHARADES_DEFINITION: GameDefinition<
   CharadesConfig,
@@ -95,5 +94,6 @@ export const CHARADES_DEFINITION: GameDefinition<
   ],
   rules: CHARADES_RULES,
   engine: new CharadesEngine(),
-  scorerComponent: CharadesScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/charades-scorer.component').then((m) => m.CharadesScorerComponent),
 };

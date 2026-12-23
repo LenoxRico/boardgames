@@ -6,7 +6,6 @@ import {
   FakeArtistRoundResult,
 } from './fake-artist.engine';
 import { FAKE_ARTIST_RULES } from './fake-artist.rules';
-import { FakeArtistScorerComponent } from './components/fake-artist-scorer.component';
 
 export const FAKE_ARTIST_DEFINITION: GameDefinition<
   FakeArtistConfig,
@@ -93,5 +92,6 @@ export const FAKE_ARTIST_DEFINITION: GameDefinition<
   ],
   rules: FAKE_ARTIST_RULES,
   engine: new FakeArtistEngine(),
-  scorerComponent: FakeArtistScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/fake-artist-scorer.component').then((m) => m.FakeArtistScorerComponent),
 };

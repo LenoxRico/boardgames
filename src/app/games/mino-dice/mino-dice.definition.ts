@@ -1,7 +1,6 @@
 import { GameDefinition } from '../../core/models/game.interface';
 import { MinoDiceEngine, MinoDiceConfig, MinoDiceRoundInput } from './mino-dice.engine';
 import { MINO_DICE_RULES } from './mino-dice.rules';
-import { MinoDiceScorerComponent } from './components/mino-dice-scorer.component';
 
 export const MINO_DICE_DEFINITION: GameDefinition<MinoDiceConfig, MinoDiceRoundInput> = {
   metadata: {
@@ -44,5 +43,6 @@ export const MINO_DICE_DEFINITION: GameDefinition<MinoDiceConfig, MinoDiceRoundI
   ],
   rules: MINO_DICE_RULES,
   engine: new MinoDiceEngine(),
-  scorerComponent: MinoDiceScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/mino-dice-scorer.component').then((m) => m.MinoDiceScorerComponent),
 };

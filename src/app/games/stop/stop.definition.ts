@@ -6,7 +6,6 @@ import {
   StopRoundResult,
 } from './stop.engine';
 import { STOP_RULES } from './stop.rules';
-import { StopScorerComponent } from './components/stop-scorer.component';
 
 export const STOP_DEFINITION: GameDefinition<
   StopConfig,
@@ -80,5 +79,6 @@ export const STOP_DEFINITION: GameDefinition<
   ],
   rules: STOP_RULES,
   engine: new StopEngine(),
-  scorerComponent: StopScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/stop-scorer.component').then((m) => m.StopScorerComponent),
 };

@@ -1,7 +1,6 @@
 import { GameDefinition } from '../../core/models/game.interface';
 import { Take6Engine, Take6Config, Take6RoundInput } from './take-6.engine';
 import { TAKE_6_RULES } from './take-6.rules';
-import { Take6ScorerComponent } from './components/take-6-scorer.component';
 
 export const TAKE_6_DEFINITION: GameDefinition<Take6Config, Take6RoundInput> = {
   metadata: {
@@ -45,5 +44,6 @@ export const TAKE_6_DEFINITION: GameDefinition<Take6Config, Take6RoundInput> = {
   ],
   rules: TAKE_6_RULES,
   engine: new Take6Engine(),
-  scorerComponent: Take6ScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/take-6-scorer.component').then((m) => m.Take6ScorerComponent),
 };

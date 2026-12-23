@@ -6,7 +6,6 @@ import {
   BigLieRoundResult,
 } from './big-lie.engine';
 import { BIG_LIE_RULES } from './big-lie.rules';
-import { BigLieScorerComponent } from './components/big-lie-scorer.component';
 
 export const BIG_LIE_DEFINITION: GameDefinition<
   BigLieConfig,
@@ -83,5 +82,6 @@ export const BIG_LIE_DEFINITION: GameDefinition<
   ],
   rules: BIG_LIE_RULES,
   engine: new BigLieEngine(),
-  scorerComponent: BigLieScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/big-lie-scorer.component').then((m) => m.BigLieScorerComponent),
 };

@@ -81,5 +81,6 @@ export interface GameDefinition<TConfig = any, TRoundInput = any, TRoundResult =
   configOptions: GameConfigOption[];
   rules: GameRules;
   engine: GameEngine<TConfig, TRoundInput, TRoundResult>;
-  scorerComponent: Type<any>;
+  scorerComponent?: Type<any>;
+  loadScorerComponent?: () => Promise<Type<any>>;
 }

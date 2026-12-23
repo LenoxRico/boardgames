@@ -6,7 +6,6 @@ import {
   PelusasRoundResult,
 } from './pelusas.engine';
 import { PELUSAS_RULES } from './pelusas.rules';
-import { PelusasScorerComponent } from './components/pelusas-scorer.component';
 
 export const PELUSAS_DEFINITION: GameDefinition<
   PelusasConfig,
@@ -61,5 +60,6 @@ export const PELUSAS_DEFINITION: GameDefinition<
   ],
   rules: PELUSAS_RULES,
   engine: new PelusasEngine(),
-  scorerComponent: PelusasScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/pelusas-scorer.component').then((m) => m.PelusasScorerComponent),
 };

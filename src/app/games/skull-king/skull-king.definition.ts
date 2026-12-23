@@ -1,7 +1,6 @@
 import { GameDefinition } from '../../core/models/game.interface';
 import { SkullKingEngine, SkullKingConfig, SkullKingRoundInput } from './skull-king.engine';
 import { SKULL_KING_RULES } from './skull-king.rules';
-import { SkullKingScorerComponent } from './components/skull-king-scorer.component';
 
 export const SKULL_KING_DEFINITION: GameDefinition<SkullKingConfig, SkullKingRoundInput> = {
   metadata: {
@@ -45,5 +44,6 @@ export const SKULL_KING_DEFINITION: GameDefinition<SkullKingConfig, SkullKingRou
   ],
   rules: SKULL_KING_RULES,
   engine: new SkullKingEngine(),
-  scorerComponent: SkullKingScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/skull-king-scorer.component').then((m) => m.SkullKingScorerComponent),
 };

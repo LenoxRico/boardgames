@@ -6,7 +6,6 @@ import {
   MimicRoundResult,
 } from './mimic.engine';
 import { MIMIC_RULES } from './mimic.rules';
-import { MimicScorerComponent } from './components/mimic-scorer.component';
 
 export const MIMIC_DEFINITION: GameDefinition<
   MimicConfig,
@@ -88,5 +87,6 @@ export const MIMIC_DEFINITION: GameDefinition<
   ],
   rules: MIMIC_RULES,
   engine: new MimicEngine(),
-  scorerComponent: MimicScorerComponent,
+  loadScorerComponent: () =>
+    import('./components/mimic-scorer.component').then((m) => m.MimicScorerComponent),
 };
