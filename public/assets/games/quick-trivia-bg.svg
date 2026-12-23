@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 320" fill="none">
+  <defs>
+    <radialGradient id="tqGlow" cx="72%" cy="28%" r="65%">
+      <stop offset="0%" stop-color="#ec4899" stop-opacity="0.45"/>
+      <stop offset="55%" stop-color="#8b5cf6" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#06b6d4" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="boltGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#ec4899"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="320" fill="url(#tqGlow)"/>
+  <circle cx="220" cy="105" r="78" stroke="#ec4899" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="8 8"/>
+  <circle cx="220" cy="105" r="56" stroke="#8b5cf6" stroke-opacity="0.45" stroke-width="2"/>
+  <circle cx="220" cy="105" r="22" fill="#06b6d4" fill-opacity="0.25" stroke="#06b6d4" stroke-opacity="0.7" stroke-width="2"/>
+  <path d="M232 45L190 112H222L204 168L254 96H222L232 45Z" fill="url(#boltGrad)" opacity="0.9"/>
+  <text x="148" y="88" font-family="system-ui, sans-serif" font-weight="900" font-size="38" fill="#ffffff" fill-opacity="0.22">?</text>
+  <text x="268" y="185" font-family="system-ui, sans-serif" font-weight="900" font-size="28" fill="#06b6d4" fill-opacity="0.45">50/50</text>
+  <text x="160" y="210" font-family="system-ui, sans-serif" font-weight="900" font-size="22" fill="#fbbf24" fill-opacity="0.5">x2</text>
+</svg>

@@ -54,7 +54,9 @@ import { Unsubscribe } from 'firebase/firestore';
                           ? 'Haz preguntas de Sí/No o responde como Guardián en vivo'
                           : selectedGameHint() === 'stop'
                             ? 'Compite contrarreloj en Stop desde tu móvil y pulsa ¡STOP!'
-                            : 'Conéctate desde tu móvil a una sala multijugador'
+                            : selectedGameHint() === 'quick-trivia'
+                              ? 'Trivia rápida sincronizada con 50/50, x2, modo Año y Logo/Foto'
+                              : 'Conéctate desde tu móvil a una sala multijugador'
               }}
             </p>
           </div>
@@ -194,7 +196,7 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions' || currentRoom()?.gameId === 'stop') {
+                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions' || currentRoom()?.gameId === 'stop' || currentRoom()?.gameId === 'quick-trivia') {
                       <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
                     } @else {
                       <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
@@ -1117,6 +1119,8 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
       this.router.navigate(['/match/room/twenty-questions', room.roomId]);
     } else if (room.gameId === 'stop') {
       this.router.navigate(['/match/room/stop', room.roomId]);
+    } else if (room.gameId === 'quick-trivia') {
+      this.router.navigate(['/match/room/quick-trivia', room.roomId]);
     } else {
       this.router.navigate(['/match/room', room.roomId]);
     }

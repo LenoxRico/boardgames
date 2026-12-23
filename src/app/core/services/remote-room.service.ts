@@ -42,6 +42,41 @@ import {
   TwentyQLogEntry,
 } from '../../games/twenty-questions/twenty-questions.engine';
 import { StopCategoryDef, StopConfig } from '../../games/stop/stop.engine';
+import {
+  TriviaConfig,
+  TriviaLifelinesUsage,
+  TriviaPlayFormat,
+  TriviaTeamId,
+} from '../../games/quick-trivia/quick-trivia.engine';
+import { TriviaQuestion } from '../../games/quick-trivia/quick-trivia.questions';
+
+export type RemoteQuickTriviaPhase = 'lobby' | 'question' | 'reveal';
+
+export interface RemoteQuickTriviaAnswer {
+  optionIndex: number;
+  remainingSeconds: number;
+  doubled: boolean;
+  usedFiftyFifty: boolean;
+  submittedAt: number;
+}
+
+export interface RemoteQuickTriviaState {
+  questionNumber: number;
+  totalQuestions: number;
+  phase: RemoteQuickTriviaPhase;
+  playFormat: TriviaPlayFormat;
+  teamAssignments: Record<string, TriviaTeamId>;
+  teamScores: { A: number; B: number };
+  currentQuestion: TriviaQuestion | null;
+  usedQuestionIds: string[];
+  timerEndsAt: number | null;
+  timerSeconds: number;
+  answersByPlayer: Record<string, RemoteQuickTriviaAnswer>;
+  lifelinesBySide: Record<string, TriviaLifelinesUsage>;
+  activeFiftyFiftyByPlayer: Record<string, number[]>;
+  activeDoubleByPlayer: Record<string, boolean>;
+  lastPointsByPlayer?: Record<string, number> | null;
+}
 
 export type RemoteStopPhase = 'lobby' | 'playing' | 'review' | 'round_result';
 
@@ -339,7 +374,7 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
@@ -348,6 +383,7 @@ export interface RemoteRoomDoc {
   bigLieState?: RemoteBigLieState | null;
   twentyQState?: RemoteTwentyQState | null;
   stopState?: RemoteStopState | null;
+  quickTriviaState?: RemoteQuickTriviaState | null;
 }
 
 export interface SecretTurnData {
@@ -2351,6 +2387,199 @@ export class RemoteRoomService {
       );
     } catch {
       // ignore non-critical sync error
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "TRIVIA RÁPIDA"
+  // ==============================================================
+
+  async createOrUpdateQuickTriviaRoom(
+    roomId: string,
+    match: MatchRecord<TriviaConfig, any>,
+    playersData: RemotePlayerInfo[],
+    quickTriviaState: RemoteQuickTriviaState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: quickTriviaState.questionNumber,
+      activePlayerId: playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'quick-trivia',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      quickTriviaState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateQuickTriviaState(
+    roomId: string,
+    quickTriviaState: RemoteQuickTriviaState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      quickTriviaState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async useQuickTriviaLifeline(
+    roomId: string,
+    playerId: string,
+    sideKey: string,
+    kind: 'fiftyFifty' | 'doublePoints',
+    eliminatedIndices: number[] = []
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.quickTriviaState;
+        if (!st || st.phase !== 'question') {
+          throw new Error('No hay pregunta activa.');
+        }
+
+        const lifelinesBySide = { ...(st.lifelinesBySide || {}) };
+        const current = lifelinesBySide[sideKey] || { fiftyFiftyLeft: 0, doubleLeft: 0 };
+
+        if (kind === 'fiftyFifty') {
+          if (st.activeFiftyFiftyByPlayer?.[playerId]?.length) return;
+          if (current.fiftyFiftyLeft <= 0) {
+            throw new Error('Sin comodín 50/50 disponible.');
+          }
+          lifelinesBySide[sideKey] = {
+            ...current,
+            fiftyFiftyLeft: current.fiftyFiftyLeft - 1,
+          };
+          const activeFifty = { ...(st.activeFiftyFiftyByPlayer || {}) };
+          activeFifty[playerId] = eliminatedIndices;
+          transaction.update(
+            roomRef,
+            sanitizeForFirestore({
+              'quickTriviaState.lifelinesBySide': lifelinesBySide,
+              'quickTriviaState.activeFiftyFiftyByPlayer': activeFifty,
+              updatedAt: Date.now(),
+            })
+          );
+        } else {
+          if (st.activeDoubleByPlayer?.[playerId]) return;
+          if (current.doubleLeft <= 0) {
+            throw new Error('Sin comodín x2 disponible.');
+          }
+          lifelinesBySide[sideKey] = {
+            ...current,
+            doubleLeft: current.doubleLeft - 1,
+          };
+          const activeDouble = { ...(st.activeDoubleByPlayer || {}) };
+          activeDouble[playerId] = true;
+          transaction.update(
+            roomRef,
+            sanitizeForFirestore({
+              'quickTriviaState.lifelinesBySide': lifelinesBySide,
+              'quickTriviaState.activeDoubleByPlayer': activeDouble,
+              updatedAt: Date.now(),
+            })
+          );
+        }
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al usar comodín' };
+    }
+  }
+
+  async submitQuickTriviaAnswer(
+    roomId: string,
+    playerId: string,
+    optionIndex: number,
+    remainingSeconds: number
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.quickTriviaState;
+        if (!st || st.phase !== 'question') {
+          throw new Error('La pregunta ya cerró.');
+        }
+
+        const answersByPlayer = { ...(st.answersByPlayer || {}) };
+        if (answersByPlayer[playerId]) return;
+
+        answersByPlayer[playerId] = {
+          optionIndex,
+          remainingSeconds: Math.max(0, Math.round(remainingSeconds)),
+          doubled: !!st.activeDoubleByPlayer?.[playerId],
+          usedFiftyFifty: !!(st.activeFiftyFiftyByPlayer?.[playerId]?.length),
+          submittedAt: Date.now(),
+        };
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'quickTriviaState.answersByPlayer': answersByPlayer,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar respuesta' };
     }
   }
 }

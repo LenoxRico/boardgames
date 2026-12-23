@@ -13,6 +13,7 @@ import { FakeArtistRemotePlayerComponent } from './pages/remote-room/fake-artist
 import { BigLieRemotePlayerComponent } from './pages/remote-room/big-lie-remote-player.component';
 import { TwentyQuestionsRemotePlayerComponent } from './pages/remote-room/twenty-questions-remote-player.component';
 import { StopRemotePlayerComponent } from './pages/remote-room/stop-remote-player.component';
+import { QuickTriviaRemotePlayerComponent } from './pages/remote-room/quick-trivia-remote-player.component';
 
 export const routes: Routes = [
   {
@@ -54,6 +55,10 @@ export const routes: Routes = [
   {
     path: 'match/join',
     component: JoinRoomComponent,
+  },
+  {
+    path: 'match/room/quick-trivia/:roomId',
+    component: QuickTriviaRemotePlayerComponent,
   },
   {
     path: 'match/room/stop/:roomId',
