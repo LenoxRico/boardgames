@@ -8,6 +8,7 @@ import { MatchLiveComponent } from './pages/match-live/match-live.component';
 import { JoinRoomComponent } from './pages/remote-room/join-room.component';
 import { HitsterRemotePlayerComponent } from './pages/remote-room/hitster-remote-player.component';
 import { ImpostorRemotePlayerComponent } from './pages/remote-room/impostor-remote-player.component';
+import { WavelengthRemotePlayerComponent } from './pages/remote-room/wavelength-remote-player.component';
 
 export const routes: Routes = [
   {
@@ -49,6 +50,10 @@ export const routes: Routes = [
   {
     path: 'match/join',
     component: JoinRoomComponent,
+  },
+  {
+    path: 'match/room/wavelength/:roomId',
+    component: WavelengthRemotePlayerComponent,
   },
   {
     path: 'match/room/impostor/:roomId',

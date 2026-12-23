@@ -41,7 +41,13 @@ import { Unsubscribe } from 'firebase/firestore';
               <span class="badge-beta-chip">BETA</span>
             </div>
             <p class="join-subtitle">
-              {{ selectedGameHint() === 'impostor' ? 'Juega El Impostor desde tu dispositivo conectado al Master' : 'Conéctate desde tu móvil a una sala de Hitster o El Impostor' }}
+              {{
+                selectedGameHint() === 'impostor'
+                  ? 'Juega El Impostor desde tu dispositivo conectado al Master'
+                  : selectedGameHint() === 'wavelength'
+                    ? 'Juega Longitud de Onda en vivo desde tu móvil'
+                    : 'Conéctate desde tu móvil a una sala de Hitster, El Impostor o Longitud de Onda'
+              }}
             </p>
           </div>
         </div>
@@ -180,7 +186,7 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    @if (currentRoom()?.gameId === 'impostor') {
+                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength') {
                       <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
                     } @else {
                       <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
@@ -1093,6 +1099,8 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
   private navigateToRoom(room: RemoteRoomDoc): void {
     if (room.gameId === 'impostor') {
       this.router.navigate(['/match/room/impostor', room.roomId]);
+    } else if (room.gameId === 'wavelength') {
+      this.router.navigate(['/match/room/wavelength', room.roomId]);
     } else {
       this.router.navigate(['/match/room', room.roomId]);
     }

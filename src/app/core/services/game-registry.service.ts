@@ -7,6 +7,7 @@ import { PELUSAS_DEFINITION } from '../../games/pelusas/pelusas.definition';
 import { SAMOA_DEFINITION } from '../../games/samoa/samoa.definition';
 import { HITSTER_DEFINITION } from '../../games/hitster/hitster.definition';
 import { IMPOSTOR_DEFINITION } from '../../games/impostor/impostor.definition';
+import { WAVELENGTH_DEFINITION } from '../../games/wavelength/wavelength.definition';
 
 @Injectable({
   providedIn: 'root',
@@ -25,6 +26,7 @@ export class GameRegistryService {
     this.register(SAMOA_DEFINITION);
     this.register(HITSTER_DEFINITION);
     this.register(IMPOSTOR_DEFINITION);
+    this.register(WAVELENGTH_DEFINITION);
   }
 
   register(definition: GameDefinition): void {

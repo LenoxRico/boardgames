@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <radialGradient id="waveGlow" cx="68%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#06b6d4" stop-opacity="0.32"/>
+      <stop offset="42%" stop-color="#3b82f6" stop-opacity="0.18"/>
+      <stop offset="75%" stop-color="#f97316" stop-opacity="0.1"/>
+      <stop offset="100%" stop-color="#0b1326" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arcGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="50%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="600" fill="url(#waveGlow)"/>
+
+  <!-- Ondas de radio / frecuencia -->
+  <g transform="translate(410, 290)" fill="none" stroke-linecap="round">
+    <path d="M -210 0 A 210 210 0 0 1 210 0" stroke="#06b6d4" stroke-opacity="0.25" stroke-width="3" stroke-dasharray="10,8"/>
+    <path d="M -170 0 A 170 170 0 0 1 170 0" stroke="url(#arcGrad)" stroke-opacity="0.65" stroke-width="18"/>
+    <!-- Zonas de puntuación estilizadas -->
+    <path d="M -45 -164 A 170 170 0 0 1 45 -164" stroke="#facc15" stroke-opacity="0.55" stroke-width="22"/>
+    <path d="M -18 -169 A 170 170 0 0 1 18 -169" stroke="#38bdf8" stroke-opacity="0.85" stroke-width="24"/>
+    <path d="M -125 0 A 125 125 0 0 1 125 0" stroke="#38bdf8" stroke-opacity="0.25" stroke-width="2"/>
+    <path d="M -80 0 A 80 80 0 0 1 80 0" stroke="#f97316" stroke-opacity="0.3" stroke-width="2"/>
+
+    <!-- Base del dial -->
+    <line x1="-185" y1="0" x2="185" y2="0" stroke="#94a3b8" stroke-opacity="0.35" stroke-width="3"/>
+
+    <!-- Aguja inclinada -->
+    <line x1="0" y1="0" x2="36" y2="-160" stroke="#f43f5e" stroke-width="8" stroke-linecap="round" opacity="0.9"/>
+    <circle cx="0" cy="0" r="24" fill="#0f172a" stroke="#f43f5e" stroke-width="5"/>
+    <circle cx="0" cy="0" r="8" fill="#f43f5e"/>
+  </g>
+</svg>

@@ -21,6 +21,62 @@ import {
   ImpostorConfig,
   ImpostorWinnerSide,
 } from '../../games/impostor/impostor.engine';
+import {
+  WavelengthConfig,
+  WavelengthSideGuess,
+  WavelengthTeamId,
+} from '../../games/wavelength/wavelength.engine';
+
+export type RemoteWavelengthPhase =
+  | 'lobby'
+  | 'psychic_clue'
+  | 'team_guess'
+  | 'counter_guess'
+  | 'pre_reveal'
+  | 'reveal';
+
+export interface RemoteWavelengthSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  role: 'psychic';
+  targetPosition: number;
+  leftLabel: string;
+  rightLabel: string;
+  updatedAt: number;
+}
+
+export interface RemoteWavelengthRevealedSummary {
+  targetPosition: number;
+  guessPosition: number;
+  points: 0 | 2 | 3 | 4;
+  label: string;
+  actualSideFromGuess: 'left' | 'right' | 'exact';
+  rivalGuess: WavelengthSideGuess | null;
+  rivalCorrect: boolean;
+  rivalBonus: 0 | 1;
+  activeTeamId: WavelengthTeamId;
+}
+
+export interface RemoteWavelengthState {
+  roundNumber: number;
+  phase: RemoteWavelengthPhase;
+  activeTeamId: WavelengthTeamId;
+  psychicPlayerId: string;
+  leftLabel: string;
+  rightLabel: string;
+  category: string;
+  categoryLabel: string;
+  categoryEmoji: string;
+  clue: string;
+  dialValue: number;
+  rivalGuess: WavelengthSideGuess | null;
+  teamScores: { A: number; B: number; coop: number };
+  teamAssignments: Record<string, WavelengthTeamId>;
+  debateEndsAt: number | null;
+  debateSecondsRemaining: number;
+  revealedSummary?: RemoteWavelengthRevealedSummary | null;
+}
 
 export interface RemotePlayerInfo {
   id: string;
@@ -122,10 +178,11 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
+  wavelengthState?: RemoteWavelengthState | null;
 }
 
 export interface SecretTurnData {
@@ -1056,5 +1113,181 @@ export class RemoteRoomService {
     } catch (err: any) {
       return { success: false, message: err?.message || 'Error al enviar el intento' };
     }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "LONGITUD DE ONDA" (WAVELENGTH)
+  // ==============================================================
+
+  /**
+   * MASTER: Crea o actualiza una sala privada para Longitud de Onda.
+   */
+  async createOrUpdateWavelengthRoom(
+    roomId: string,
+    match: MatchRecord<WavelengthConfig, any>,
+    playersData: RemotePlayerInfo[],
+    wavelengthState: RemoteWavelengthState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: wavelengthState.roundNumber,
+      activePlayerId: wavelengthState.psychicPlayerId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'wavelength',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      wavelengthState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  /**
+   * MASTER: Actualiza el estado general de la ronda de Longitud de Onda.
+   */
+  async updateWavelengthState(
+    roomId: string,
+    wavelengthState: RemoteWavelengthState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      wavelengthState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  /**
+   * MASTER: Escribe la posición objetivo secreta para el Psíquico de la ronda.
+   */
+  async writeWavelengthPsychicSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteWavelengthSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  /**
+   * CLIENTE: Escucha su propio secreto de Psíquico en Longitud de Onda.
+   */
+  listenToMyWavelengthSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteWavelengthSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteWavelengthSecret;
+          onUpdate(data?.role === 'psychic' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  /**
+   * PSÍQUICO: Envía la pista y avanza la sala a la fase de mover la aguja.
+   */
+  async submitWavelengthClue(roomId: string, clue: string): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        'wavelengthState.clue': clue.trim(),
+        'wavelengthState.phase': 'team_guess',
+        updatedAt: Date.now(),
+      })
+    );
+  }
+
+  /**
+   * EQUIPO ACTIVO / MASTER: Sincroniza la posición de la aguja del dial en tiempo real.
+   */
+  async updateWavelengthDial(roomId: string, dialValue: number): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        'wavelengthState.dialValue': dialValue,
+        updatedAt: Date.now(),
+      })
+    );
+  }
+
+  /**
+   * EQUIPO RIVAL: Envía la contra-predicción de Izquierda o Derecha.
+   */
+  async submitWavelengthCounterGuess(
+    roomId: string,
+    side: WavelengthSideGuess
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        'wavelengthState.rivalGuess': side,
+        'wavelengthState.phase': 'pre_reveal',
+        updatedAt: Date.now(),
+      })
+    );
   }
 }

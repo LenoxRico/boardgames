@@ -40,8 +40,8 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
             </div>
           </div>
 
-          <!-- Banner de Acceso a Sala Remota si el juego soporta salas (Hitster / El Impostor) -->
-          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor') {
+          <!-- Banner de Acceso a Sala Remota si el juego soporta salas (Hitster / El Impostor / Longitud de Onda) -->
+          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength') {
             <div class="join-room-promo-card">
               <div class="promo-icon-badge">
                 <span class="material-symbols-outlined">cell_tower</span>
@@ -235,7 +235,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
               <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
             </button>
 
-            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor') {
+            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength') {
               <div class="actions-separator">
                 <span>- o -</span>
               </div>
