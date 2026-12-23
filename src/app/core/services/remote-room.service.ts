@@ -69,6 +69,41 @@ import {
   BrokenPhoneStepKind,
   makeBrokenPhoneEntryKey,
 } from '../../games/broken-phone/broken-phone.engine';
+import {
+  GuessWhoAnswer,
+  GuessWhoConfig,
+  GuessWhoProposal,
+  GuessWhoQuestionEntry,
+} from '../../games/guess-who/guess-who.engine';
+import { GuessWhoCharacter, GuessWhoDeckId } from '../../games/guess-who/guess-who.decks';
+
+export type RemoteGuessWhoPhase = 'lobby' | 'playing' | 'confirm_guess' | 'round_over';
+
+export interface RemoteGuessWhoSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  role: 'guess_who_duelist';
+  word: string; // character.name
+  category: string; // character.id
+  updatedAt: number;
+}
+
+export interface RemoteGuessWhoState {
+  roundNumber: number;
+  phase: RemoteGuessWhoPhase;
+  deck: GuessWhoDeckId;
+  board: GuessWhoCharacter[];
+  duelistAId: string;
+  duelistBId: string;
+  activeTurnPlayerId: string;
+  questions: GuessWhoQuestionEntry[];
+  /** Cantidad de caras sin descartar reportada por cada duelista (para tensión en vivo) */
+  remainingCountByPlayer: Record<string, number>;
+  proposal: GuessWhoProposal | null;
+  winnerPlayerId: string | null;
+  revealedSecrets?: Record<string, { characterId: string; characterName: string }> | null;
+}
 
 export type RemoteBrokenPhonePhase = 'lobby' | 'playing' | 'reveal';
 
@@ -484,7 +519,7 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | TabooConfig | BrokenPhoneConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | TabooConfig | BrokenPhoneConfig | GuessWhoConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
@@ -497,6 +532,7 @@ export interface RemoteRoomDoc {
   codenamesState?: RemoteCodenamesState | null;
   tabooState?: RemoteTabooState | null;
   brokenPhoneState?: RemoteBrokenPhoneState | null;
+  guessWhoState?: RemoteGuessWhoState | null;
 }
 
 export interface SecretTurnData {
@@ -3239,6 +3275,295 @@ export class RemoteRoomService {
       );
     } catch {
       // non-fatal
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "ADIVINA EL PERSONAJE" (QUIÉN ES QUIÉN)
+  // ==============================================================
+
+  async createOrUpdateGuessWhoRoom(
+    roomId: string,
+    match: MatchRecord<GuessWhoConfig, any>,
+    playersData: RemotePlayerInfo[],
+    guessWhoState: RemoteGuessWhoState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: guessWhoState.roundNumber,
+      activePlayerId: guessWhoState.duelistAId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'guess-who',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      guessWhoState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateGuessWhoState(
+    roomId: string,
+    guessWhoState: RemoteGuessWhoState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      guessWhoState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async writeGuessWhoSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteGuessWhoSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  listenToMyGuessWhoSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteGuessWhoSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteGuessWhoSecret;
+          onUpdate(data?.role === 'guess_who_duelist' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  async askGuessWhoQuestion(
+    roomId: string,
+    askedById: string,
+    askedByName: string,
+    questionText: string
+  ): Promise<{ success: boolean }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false };
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) return;
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.guessWhoState;
+        if (!st || st.phase !== 'playing') return;
+
+        const questions = [...(st.questions || [])];
+        if (questions.some((q) => q.answer === null)) return;
+
+        const entry: GuessWhoQuestionEntry = {
+          id: 'gw_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          number: questions.length + 1,
+          askedById,
+          askedByName,
+          question: questionText.trim(),
+          answer: null,
+          timestamp: Date.now(),
+        };
+        questions.push(entry);
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'guessWhoState.questions': questions,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async answerGuessWhoQuestion(
+    roomId: string,
+    questionId: string,
+    answer: GuessWhoAnswer
+  ): Promise<{ success: boolean }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false };
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) return;
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.guessWhoState;
+        if (!st || st.phase !== 'playing') return;
+
+        const questions = (st.questions || []).map((q) =>
+          q.id === questionId && q.answer === null ? { ...q, answer } : q
+        );
+        const nextTurn =
+          st.activeTurnPlayerId === st.duelistAId ? st.duelistBId : st.duelistAId;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'guessWhoState.questions': questions,
+            'guessWhoState.activeTurnPlayerId': nextTurn,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async updateGuessWhoRemainingCount(
+    roomId: string,
+    playerId: string,
+    remainingCount: number
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          [`guessWhoState.remainingCountByPlayer.${playerId}`]: remainingCount,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // ignore non-fatal
+    }
+  }
+
+  async proposeGuessWhoGuess(
+    roomId: string,
+    proposal: GuessWhoProposal
+  ): Promise<{ success: boolean }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false };
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) return;
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.guessWhoState;
+        if (!st || st.phase !== 'playing') return;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'guessWhoState.phase': 'confirm_guess',
+            'guessWhoState.proposal': proposal,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch {
+      return { success: false };
+    }
+  }
+
+  async confirmGuessWhoProposal(
+    roomId: string,
+    isCorrect: boolean
+  ): Promise<{ success: boolean; proposal?: GuessWhoProposal }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false };
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      let updated: GuessWhoProposal | undefined;
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) return;
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.guessWhoState;
+        if (!st || st.phase !== 'confirm_guess' || !st.proposal) return;
+        if (st.proposal.confirmedByOpponent) return;
+
+        updated = {
+          ...st.proposal,
+          status: isCorrect ? 'confirmed_correct' : 'confirmed_wrong',
+          confirmedByOpponent: true,
+        };
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'guessWhoState.proposal': updated,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true, proposal: updated };
+    } catch {
+      return { success: false };
     }
   }
 }

@@ -18,6 +18,7 @@ import { QUICK_TRIVIA_DEFINITION } from '../../games/quick-trivia/quick-trivia.d
 import { CODENAMES_DEFINITION } from '../../games/codenames/codenames.definition';
 import { TABOO_DEFINITION } from '../../games/taboo/taboo.definition';
 import { BROKEN_PHONE_DEFINITION } from '../../games/broken-phone/broken-phone.definition';
+import { GUESS_WHO_DEFINITION } from '../../games/guess-who/guess-who.definition';
 
 @Injectable({
   providedIn: 'root',
@@ -47,6 +48,7 @@ export class GameRegistryService {
     this.register(CODENAMES_DEFINITION);
     this.register(TABOO_DEFINITION);
     this.register(BROKEN_PHONE_DEFINITION);
+    this.register(GUESS_WHO_DEFINITION);
   }
 
   register(definition: GameDefinition): void {

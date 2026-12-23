@@ -49,6 +49,13 @@ export const routes: Routes = [
       import('./pages/remote-room/join-room.component').then((m) => m.JoinRoomComponent),
   },
   {
+    path: 'match/room/guess-who/:roomId',
+    loadComponent: () =>
+      import('./pages/remote-room/guess-who-remote-player.component').then(
+        (m) => m.GuessWhoRemotePlayerComponent
+      ),
+  },
+  {
     path: 'match/room/broken-phone/:roomId',
     loadComponent: () =>
       import('./pages/remote-room/broken-phone-remote-player.component').then(
