@@ -15,6 +15,7 @@ import { BIG_LIE_DEFINITION } from '../../games/big-lie/big-lie.definition';
 import { TWENTY_QUESTIONS_DEFINITION } from '../../games/twenty-questions/twenty-questions.definition';
 import { STOP_DEFINITION } from '../../games/stop/stop.definition';
 import { QUICK_TRIVIA_DEFINITION } from '../../games/quick-trivia/quick-trivia.definition';
+import { CODENAMES_DEFINITION } from '../../games/codenames/codenames.definition';
 
 @Injectable({
   providedIn: 'root',
@@ -41,6 +42,7 @@ export class GameRegistryService {
     this.register(TWENTY_QUESTIONS_DEFINITION);
     this.register(STOP_DEFINITION);
     this.register(QUICK_TRIVIA_DEFINITION);
+    this.register(CODENAMES_DEFINITION);
   }
 
   register(definition: GameDefinition): void {

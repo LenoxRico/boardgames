@@ -49,6 +49,50 @@ import {
   TriviaTeamId,
 } from '../../games/quick-trivia/quick-trivia.engine';
 import { TriviaQuestion } from '../../games/quick-trivia/quick-trivia.questions';
+import {
+  CodenamesBoardCard,
+  CodenamesBoardSize,
+  CodenamesClue,
+  CodenamesConfig,
+  CodenamesTeam,
+} from '../../games/codenames/codenames.engine';
+
+export type RemoteCodenamesPhase = 'lobby' | 'clue' | 'guessing' | 'round_over';
+
+export interface RemoteCodenamesLeaderSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  role: 'codenames_leader';
+  /** Cadena compacta de roles ('R'|'B'|'N'|'A') guardada en el campo permitido `hint`. */
+  hint: string;
+  category: string; // 'red' | 'blue'
+  updatedAt: number;
+}
+
+export interface RemoteCodenamesState {
+  roundNumber: number;
+  phase: RemoteCodenamesPhase;
+  boardSize: CodenamesBoardSize;
+  startingTeam: CodenamesTeam;
+  activeTeam: CodenamesTeam;
+  teamAssignments: Record<string, CodenamesTeam>;
+  redLeaderId: string | null;
+  blueLeaderId: string | null;
+  teamWins: { red: number; blue: number };
+  remainingRed: number;
+  remainingBlue: number;
+  cards: CodenamesBoardCard[];
+  currentClue: CodenamesClue | null;
+  clueHistory: CodenamesClue[];
+  guessesRemaining: number;
+  pendingGuessIndex: number | null;
+  pendingGuessBy: string | null;
+  winnerTeam: CodenamesTeam | null;
+  winReason: 'all_found' | 'assassin' | null;
+  /** Solo se rellena al finalizar la ronda para revelar el mapa completo */
+  revealedKey?: string | null;
+}
 
 export type RemoteQuickTriviaPhase = 'lobby' | 'question' | 'reveal';
 
@@ -374,7 +418,7 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
@@ -384,6 +428,7 @@ export interface RemoteRoomDoc {
   twentyQState?: RemoteTwentyQState | null;
   stopState?: RemoteStopState | null;
   quickTriviaState?: RemoteQuickTriviaState | null;
+  codenamesState?: RemoteCodenamesState | null;
 }
 
 export interface SecretTurnData {
@@ -2580,6 +2625,223 @@ export class RemoteRoomService {
       return { success: true };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Error al enviar respuesta' };
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "CÓDIGO SECRETO"
+  // ==============================================================
+
+  async createOrUpdateCodenamesRoom(
+    roomId: string,
+    match: MatchRecord<CodenamesConfig, any>,
+    playersData: RemotePlayerInfo[],
+    codenamesState: RemoteCodenamesState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: codenamesState.roundNumber,
+      activePlayerId: codenamesState.redLeaderId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'codenames',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      codenamesState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateCodenamesState(
+    roomId: string,
+    codenamesState: RemoteCodenamesState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      codenamesState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async writeCodenamesLeaderSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteCodenamesLeaderSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  listenToMyCodenamesSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteCodenamesLeaderSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteCodenamesLeaderSecret;
+          onUpdate(data?.role === 'codenames_leader' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  async submitCodenamesClue(
+    roomId: string,
+    clue: CodenamesClue,
+    guessesAllowed: number
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.codenamesState;
+        if (!st || st.phase !== 'clue') throw new Error('No es momento de dar pista.');
+
+        const history = [...(st.clueHistory || []), clue];
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'codenamesState.phase': 'guessing',
+            'codenamesState.currentClue': clue,
+            'codenamesState.clueHistory': history,
+            'codenamesState.guessesRemaining': guessesAllowed,
+            'codenamesState.pendingGuessIndex': null,
+            'codenamesState.pendingGuessBy': null,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar pista' };
+    }
+  }
+
+  async submitCodenamesPendingGuess(
+    roomId: string,
+    cardIndex: number,
+    playerName: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.codenamesState;
+        if (!st || st.phase !== 'guessing') return;
+        const card = st.cards?.[cardIndex];
+        if (!card || card.revealed) return;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'codenamesState.pendingGuessIndex': cardIndex,
+            'codenamesState.pendingGuessBy': playerName,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al seleccionar carta' };
+    }
+  }
+
+  async passCodenamesTurn(roomId: string): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) return;
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.codenamesState;
+        if (!st || st.phase !== 'guessing') return;
+        const nextTeam: CodenamesTeam = st.activeTeam === 'red' ? 'blue' : 'red';
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'codenamesState.phase': 'clue',
+            'codenamesState.activeTeam': nextTeam,
+            'codenamesState.guessesRemaining': 0,
+            'codenamesState.pendingGuessIndex': null,
+            'codenamesState.pendingGuessBy': null,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+    } catch {
+      // non-fatal
     }
   }
 }
