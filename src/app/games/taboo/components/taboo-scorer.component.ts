@@ -518,8 +518,9 @@ type ViewPhase = 'lobby' | 'handoff' | 'playing' | 'turn_result';
     .tc-chip { font-size: 10px; font-weight: 800; letter-spacing: 1px; opacity: 0.9; }
     .tc-word { font-size: 30px; font-weight: 900; text-transform: uppercase; }
     .tc-forbidden-list { padding: 14px; display: flex; flex-direction: column; gap: 8px; }
-    .tc-forbidden-item { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.35); font-size: 16px; font-weight: 800; color: #fecdd3; }
-    .fw-x { color: #f43f5e; font-weight: 900; }
+    .tc-forbidden-item { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 12px; background: rgba(244,63,94,0.14); border: 1px solid rgba(244,63,94,0.4); font-size: 16px; font-weight: 800; color: var(--color-text-primary); }
+    :host-context([data-theme='light']) .tc-forbidden-item { color: #881337; background: rgba(244,63,94,0.12); border-color: rgba(225,29,72,0.45); }
+    .fw-x { color: #e11d48; font-weight: 900; }
 
     .referee-box { padding: 20px 14px; border-radius: 18px; background: var(--color-surface-container-high); border: 1px dashed rgba(244,63,94,0.5); display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px; }
     .ref-emoji { font-size: 40px; }
