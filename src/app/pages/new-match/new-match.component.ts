@@ -41,7 +41,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
           </div>
 
           <!-- Banner de Acceso a Sala Remota si el juego soporta salas -->
-          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions' || game.metadata.id === 'stop' || game.metadata.id === 'quick-trivia' || game.metadata.id === 'codenames' || game.metadata.id === 'taboo') {
+          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions' || game.metadata.id === 'stop' || game.metadata.id === 'quick-trivia' || game.metadata.id === 'codenames' || game.metadata.id === 'taboo' || game.metadata.id === 'broken-phone') {
             <div class="join-room-promo-card">
               <div class="promo-icon-badge">
                 <span class="material-symbols-outlined">cell_tower</span>
@@ -225,7 +225,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
 
           <!-- Botón de Inicio de Partida -->
           <div class="actions-footer">
-            @if (game.metadata.id === 'stop') {
+            @if (game.metadata.id === 'stop' || game.metadata.id === 'broken-phone') {
               <button
                 type="button"
                 class="btn-create-remote-room"
@@ -237,7 +237,11 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
                 <span class="btn-beta-tag">BETA</span>
               </button>
               <p class="room-only-note">
-                🛑 Stop es simultáneo y contrarreloj: requiere que cada jugador se una desde su propio móvil mediante sala privada.
+                {{
+                  game.metadata.id === 'broken-phone'
+                    ? '📞 Teléfono Descompuesto requiere cadenas privadas simultáneas: cada jugador necesita su móvil unido a la sala.'
+                    : '🛑 Stop es simultáneo y contrarreloj: requiere que cada jugador se una desde su propio móvil mediante sala privada.'
+                }}
               </p>
             } @else {
               <button

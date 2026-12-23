@@ -63,6 +63,30 @@ import {
   TabooTurnSummary,
   applyAtomicTabooAction,
 } from '../../games/taboo/taboo.engine';
+import {
+  BrokenPhoneConfig,
+  BrokenPhoneEntry,
+  BrokenPhoneStepKind,
+  makeBrokenPhoneEntryKey,
+} from '../../games/broken-phone/broken-phone.engine';
+
+export type RemoteBrokenPhonePhase = 'lobby' | 'playing' | 'reveal';
+
+export interface RemoteBrokenPhoneState {
+  phase: RemoteBrokenPhonePhase;
+  currentStep: number;
+  totalSteps: number;
+  stepKind: BrokenPhoneStepKind;
+  timerEndsAt: number | null;
+  timerSeconds: number;
+  /** IDs de jugadores que ya enviaron su aporte en el paso actual (para barra de progreso) */
+  submittedPlayerIds: string[];
+  /** Mapa de aportes indexado por `${step}_${chainIndex}` (el autor se oculta en UI hasta 'reveal') */
+  entries: Record<string, BrokenPhoneEntry>;
+  /** Cursor sincronizado del carrusel tipo historia */
+  revealChainIndex: number;
+  revealStepIndex: number;
+}
 
 export type RemoteTabooPhase = 'lobby' | 'handoff' | 'playing' | 'turn_result';
 
@@ -460,7 +484,7 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | TabooConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | TabooConfig | BrokenPhoneConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
@@ -472,6 +496,7 @@ export interface RemoteRoomDoc {
   quickTriviaState?: RemoteQuickTriviaState | null;
   codenamesState?: RemoteCodenamesState | null;
   tabooState?: RemoteTabooState | null;
+  brokenPhoneState?: RemoteBrokenPhoneState | null;
 }
 
 export interface SecretTurnData {
@@ -3075,6 +3100,145 @@ export class RemoteRoomService {
       return resultInfo;
     } catch (err: any) {
       return { applied: false, reason: err?.message || 'Error al registrar acción' };
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "TELÉFONO DESCOMPUESTO"
+  // ==============================================================
+
+  async createOrUpdateBrokenPhoneRoom(
+    roomId: string,
+    match: MatchRecord<BrokenPhoneConfig, any>,
+    playersData: RemotePlayerInfo[],
+    brokenPhoneState: RemoteBrokenPhoneState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: brokenPhoneState.currentStep + 1,
+      activePlayerId: playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'broken-phone',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      brokenPhoneState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateBrokenPhoneState(
+    roomId: string,
+    brokenPhoneState: RemoteBrokenPhoneState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      brokenPhoneState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async submitBrokenPhoneEntry(
+    roomId: string,
+    entry: BrokenPhoneEntry
+  ): Promise<{ success: boolean; submittedCount?: number; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      let submittedCount = 0;
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.brokenPhoneState;
+        if (!st || st.phase !== 'playing') return;
+        if (entry.step !== st.currentStep) return;
+
+        const key = makeBrokenPhoneEntryKey(entry.step, entry.chainIndex);
+        const entries = { ...(st.entries || {}) };
+        entries[key] = entry;
+
+        const submittedSet = new Set(st.submittedPlayerIds || []);
+        submittedSet.add(entry.authorId);
+        const submittedPlayerIds = Array.from(submittedSet);
+        submittedCount = submittedPlayerIds.length;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'brokenPhoneState.entries': entries,
+            'brokenPhoneState.submittedPlayerIds': submittedPlayerIds,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true, submittedCount };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar entrega' };
+    }
+  }
+
+  async setBrokenPhoneRevealCursor(
+    roomId: string,
+    chainIndex: number,
+    stepIndex: number
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          'brokenPhoneState.revealChainIndex': chainIndex,
+          'brokenPhoneState.revealStepIndex': stepIndex,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // non-fatal
     }
   }
 }

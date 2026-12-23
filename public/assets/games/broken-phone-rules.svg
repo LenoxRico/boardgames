@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" fill="none">
+  <defs>
+    <linearGradient id="bpbg" x1="0" y1="0" x2="640" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="55%" stop-color="#581c87"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="280" rx="24" fill="url(#bpbg)"/>
+  <g transform="translate(418,46)">
+    <rect x="0" y="0" width="166" height="46" rx="14" fill="#a855f7"/>
+    <text x="83" y="29" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="900" fill="#fff">1. ESCRIBE FRASE</text>
+    <rect x="18" y="66" width="166" height="58" rx="14" fill="#0f172a" stroke="#22d3ee" stroke-width="3"/>
+    <path d="M40 106 Q70 76 102 98 T156 86" stroke="#fbbf24" stroke-width="4" stroke-linecap="round" fill="none"/>
+    <text x="100" y="114" text-anchor="middle" font-family="system-ui, sans-serif" font-size="10" font-weight="800" fill="#67e8f9">2. DIBÚJALA</text>
+    <rect x="0" y="142" width="166" height="46" rx="14" fill="#ec4899"/>
+    <text x="83" y="171" text-anchor="middle" font-family="system-ui, sans-serif" font-size="14" font-weight="900" fill="#fff">3. ADIVINA QUÉ ES</text>
+  </g>
+  <rect x="44" y="50" width="196" height="28" rx="14" fill="#a855f7"/>
+  <text x="142" y="69" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#fff">TELÉFONO DESCOMPUESTO</text>
+  <text x="44" y="132" font-family="system-ui, sans-serif" font-size="36" font-weight="900" fill="#fff">Escribe • Dibuja • Ríe</text>
+  <text x="44" y="170" font-family="system-ui, sans-serif" font-size="16" font-weight="600" fill="#e2e8f0">Cadenas anónimas simultáneas en Salas Privadas</text>
+  <rect x="44" y="204" width="136" height="32" rx="10" fill="#22d3ee" fill-opacity="0.22" stroke="#22d3ee"/>
+  <text x="112" y="225" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#67e8f9">SOLO SALA PRIVADA</text>
+  <rect x="192" y="204" width="150" height="32" rx="10" fill="#ec4899" fill-opacity="0.22" stroke="#ec4899"/>
+  <text x="267" y="225" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="800" fill="#f9a8d4">CARRUSEL HISTORIA</text>
+</svg>

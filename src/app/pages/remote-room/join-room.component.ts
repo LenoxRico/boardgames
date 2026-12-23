@@ -60,7 +60,9 @@ import { Unsubscribe } from 'firebase/firestore';
                                 ? 'Código Secreto: clave oculta para líderes y tablero para agentes'
                                 : selectedGameHint() === 'taboo'
                                   ? 'Palabras Prohibidas: tarjeta privada y botones atómicos en vivo'
-                                  : 'Conéctate desde tu móvil a una sala multijugador'
+                                  : selectedGameHint() === 'broken-phone'
+                                    ? 'Teléfono Descompuesto: escribe, dibuja, adivina y mira la historia'
+                                    : 'Conéctate desde tu móvil a una sala multijugador'
               }}
             </p>
           </div>
@@ -200,7 +202,7 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions' || currentRoom()?.gameId === 'stop' || currentRoom()?.gameId === 'quick-trivia' || currentRoom()?.gameId === 'codenames' || currentRoom()?.gameId === 'taboo') {
+                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions' || currentRoom()?.gameId === 'stop' || currentRoom()?.gameId === 'quick-trivia' || currentRoom()?.gameId === 'codenames' || currentRoom()?.gameId === 'taboo' || currentRoom()?.gameId === 'broken-phone') {
                       <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
                     } @else {
                       <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
@@ -1129,6 +1131,8 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
       this.router.navigate(['/match/room/codenames', room.roomId]);
     } else if (room.gameId === 'taboo') {
       this.router.navigate(['/match/room/taboo', room.roomId]);
+    } else if (room.gameId === 'broken-phone') {
+      this.router.navigate(['/match/room/broken-phone', room.roomId]);
     } else {
       this.router.navigate(['/match/room', room.roomId]);
     }
