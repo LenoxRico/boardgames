@@ -36,6 +36,41 @@ import {
   BigLiePublicOption,
   BigLieRevealedOption,
 } from '../../games/big-lie/big-lie.engine';
+import {
+  TwentyQAnswerType,
+  TwentyQConfig,
+  TwentyQLogEntry,
+} from '../../games/twenty-questions/twenty-questions.engine';
+
+export type RemoteTwentyQPhase = 'lobby' | 'playing' | 'round_result';
+
+export interface RemoteTwentyQSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  role: 'guardian';
+  word: string;
+  categoryLabel: string;
+  updatedAt: number;
+}
+
+export interface RemoteTwentyQState {
+  roundNumber: number;
+  phase: RemoteTwentyQPhase;
+  guardianPlayerId: string;
+  category: string;
+  categoryLabel: string;
+  categoryEmoji: string;
+  maxQuestions: number;
+  remainingQuestions: number;
+  pendingQuestionText: string;
+  pendingQuestionBy: string;
+  history: TwentyQLogEntry[];
+  guessed: boolean;
+  winnerGuesserId: string | null;
+  revealedWord?: string | null;
+  pointsByPlayer?: Record<string, number> | null;
+}
 
 export type RemoteBigLiePhase = 'lobby' | 'writing' | 'voting' | 'reveal';
 
@@ -274,13 +309,14 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
   wavelengthState?: RemoteWavelengthState | null;
   fakeArtistState?: RemoteFakeArtistState | null;
   bigLieState?: RemoteBigLieState | null;
+  twentyQState?: RemoteTwentyQState | null;
 }
 
 export interface SecretTurnData {
@@ -1822,6 +1858,195 @@ export class RemoteRoomService {
       return { success: true };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Error al votar' };
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "20 PREGUNTAS"
+  // ==============================================================
+
+  async createOrUpdateTwentyQRoom(
+    roomId: string,
+    match: MatchRecord<TwentyQConfig, any>,
+    playersData: RemotePlayerInfo[],
+    twentyQState: RemoteTwentyQState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: twentyQState.roundNumber,
+      activePlayerId: twentyQState.guardianPlayerId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'twenty-questions',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      twentyQState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateTwentyQState(
+    roomId: string,
+    twentyQState: RemoteTwentyQState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      twentyQState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async writeTwentyQGuardianSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteTwentyQSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  listenToMyTwentyQSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteTwentyQSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteTwentyQSecret;
+          onUpdate(data?.role === 'guardian' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  async submitTwentyQPendingQuestion(
+    roomId: string,
+    questionText: string,
+    askedByName: string
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        'twentyQState.pendingQuestionText': questionText.trim(),
+        'twentyQState.pendingQuestionBy': askedByName,
+        updatedAt: Date.now(),
+      })
+    );
+  }
+
+  async recordTwentyQAnswer(
+    roomId: string,
+    answer: TwentyQAnswerType,
+    questionText?: string,
+    askedByName?: string
+  ): Promise<{ success: boolean; remaining?: number; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      let finalRemaining = 0;
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.twentyQState;
+        if (!st || st.phase !== 'playing') {
+          throw new Error('La ronda no está activa.');
+        }
+
+        const history = [...(st.history || [])];
+        const nextNum = history.filter((h) => h.answer !== 'guessed').length + 1;
+        const qText = (questionText ?? st.pendingQuestionText ?? '').trim();
+
+        const entry: TwentyQLogEntry = {
+          id: 'tq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          number: answer === 'guessed' ? nextNum : nextNum,
+          question: qText || (answer === 'guessed' ? 'Palabra adivinada' : `Pregunta #${nextNum}`),
+          answer,
+          askedByName: askedByName || st.pendingQuestionBy || undefined,
+          timestamp: Date.now(),
+        };
+        history.push(entry);
+
+        const used = history.filter((h) => h.answer !== 'guessed').length;
+        finalRemaining = Math.max(0, (st.maxQuestions || 20) - used);
+
+        const updates: Record<string, any> = {
+          'twentyQState.history': history,
+          'twentyQState.remainingQuestions': finalRemaining,
+          'twentyQState.pendingQuestionText': '',
+          'twentyQState.pendingQuestionBy': '',
+          updatedAt: Date.now(),
+        };
+        if (answer === 'guessed') {
+          updates['twentyQState.guessed'] = true;
+        }
+
+        transaction.update(roomRef, sanitizeForFirestore(updates));
+      });
+      return { success: true, remaining: finalRemaining };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al registrar respuesta' };
     }
   }
 }

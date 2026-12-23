@@ -41,7 +41,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
           </div>
 
           <!-- Banner de Acceso a Sala Remota si el juego soporta salas -->
-          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie') {
+          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions') {
             <div class="join-room-promo-card">
               <div class="promo-icon-badge">
                 <span class="material-symbols-outlined">cell_tower</span>
@@ -235,7 +235,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
               <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
             </button>
 
-            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie') {
+            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions') {
               <div class="actions-separator">
                 <span>- o -</span>
               </div>

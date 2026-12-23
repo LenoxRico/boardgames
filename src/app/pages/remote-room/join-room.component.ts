@@ -50,7 +50,9 @@ import { Unsubscribe } from 'firebase/firestore';
                       ? 'Dibuja en el lienzo compartido de Falso Artista desde tu móvil'
                       : selectedGameHint() === 'big-lie'
                         ? 'Inventa tu mentira y vota la verdad desde tu móvil'
-                        : 'Conéctate desde tu móvil a una sala multijugador'
+                        : selectedGameHint() === 'twenty-questions'
+                          ? 'Haz preguntas de Sí/No o responde como Guardián en vivo'
+                          : 'Conéctate desde tu móvil a una sala multijugador'
               }}
             </p>
           </div>
@@ -190,7 +192,7 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie') {
+                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions') {
                       <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
                     } @else {
                       <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
@@ -1109,6 +1111,8 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
       this.router.navigate(['/match/room/fake-artist', room.roomId]);
     } else if (room.gameId === 'big-lie') {
       this.router.navigate(['/match/room/big-lie', room.roomId]);
+    } else if (room.gameId === 'twenty-questions') {
+      this.router.navigate(['/match/room/twenty-questions', room.roomId]);
     } else {
       this.router.navigate(['/match/room', room.roomId]);
     }

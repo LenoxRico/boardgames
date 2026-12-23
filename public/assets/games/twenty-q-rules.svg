@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="tqBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+    <radialGradient id="tqSpot" cx="72%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.38"/>
+      <stop offset="60%" stop-color="#10b981" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="320" rx="24" fill="url(#tqBg)"/>
+  <circle cx="585" cy="160" r="230" fill="url(#tqSpot)"/>
+
+  <g transform="translate(590, 160)">
+    <circle cx="0" cy="0" r="96" fill="#0f172a" stroke="#3b82f6" stroke-width="5"/>
+    <text x="0" y="18" text-anchor="middle" font-family="system-ui, sans-serif" font-size="68" font-weight="900" fill="#60a5fa">20</text>
+    <text x="0" y="48" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#cbd5e1" letter-spacing="2">RESTANTES</text>
+  </g>
+
+  <g transform="translate(52, 118)">
+    <rect x="0" y="-42" width="150" height="26" rx="13" fill="#3b82f6" fill-opacity="0.25" stroke="#60a5fa" stroke-opacity="0.6"/>
+    <text x="75" y="-25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#bfdbfe" letter-spacing="1">DEDUCCIÓN CLÁSICA</text>
+    <text x="0" y="24" font-family="system-ui, sans-serif" font-size="48" font-weight="900" fill="#ffffff">20 Preguntas</text>
+    <text x="0" y="58" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">El Guardián responde Sí, No o A veces.</text>
+    <text x="0" y="82" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">Descubran el secreto antes de llegar a 0.</text>
+  </g>
+</svg>

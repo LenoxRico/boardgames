@@ -11,6 +11,7 @@ import { ImpostorRemotePlayerComponent } from './pages/remote-room/impostor-remo
 import { WavelengthRemotePlayerComponent } from './pages/remote-room/wavelength-remote-player.component';
 import { FakeArtistRemotePlayerComponent } from './pages/remote-room/fake-artist-remote-player.component';
 import { BigLieRemotePlayerComponent } from './pages/remote-room/big-lie-remote-player.component';
+import { TwentyQuestionsRemotePlayerComponent } from './pages/remote-room/twenty-questions-remote-player.component';
 
 export const routes: Routes = [
   {
@@ -52,6 +53,10 @@ export const routes: Routes = [
   {
     path: 'match/join',
     component: JoinRoomComponent,
+  },
+  {
+    path: 'match/room/twenty-questions/:roomId',
+    component: TwentyQuestionsRemotePlayerComponent,
   },
   {
     path: 'match/room/big-lie/:roomId',
