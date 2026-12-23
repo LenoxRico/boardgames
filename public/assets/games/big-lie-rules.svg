@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="blBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#2e1065"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <radialGradient id="blSpot" cx="72%" cy="50%" r="48%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.38"/>
+      <stop offset="60%" stop-color="#8b5cf6" stop-opacity="0.2"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="320" rx="24" fill="url(#blBg)"/>
+  <circle cx="585" cy="160" r="230" fill="url(#blSpot)"/>
+
+  <g transform="translate(590, 155) rotate(-3)">
+    <rect x="-140" y="-82" width="280" height="164" rx="20" fill="#1e293b" stroke="#facc15" stroke-width="3.5"/>
+    <text x="0" y="-34" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#fde047" letter-spacing="1.5">DATO CURIOSO</text>
+    <rect x="-105" y="-12" width="210" height="16" rx="8" fill="#475569"/>
+    <rect x="-90" y="16" width="180" height="16" rx="8" fill="#475569"/>
+    <rect x="-64" y="44" width="128" height="22" rx="10" fill="#f59e0b" opacity="0.9"/>
+    <text x="0" y="59" text-anchor="middle" font-family="system-ui, sans-serif" font-size="12" font-weight="900" fill="#0f172a">______</text>
+  </g>
+
+  <g transform="translate(52, 118)">
+    <rect x="0" y="-42" width="176" height="26" rx="13" fill="#eab308" fill-opacity="0.24" stroke="#facc15" stroke-opacity="0.6"/>
+    <text x="88" y="-25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#fef08a" letter-spacing="1">TRIVIA Y FAROLES</text>
+    <text x="0" y="24" font-family="system-ui, sans-serif" font-size="46" font-weight="900" fill="#ffffff">La Gran Mentira</text>
+    <text x="0" y="58" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">Inventa una respuesta creíble para engañar</text>
+    <text x="0" y="82" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">al grupo y descubre cuál es la verdad real.</text>
+  </g>
+</svg>

@@ -31,6 +31,47 @@ import {
   FakeArtistStroke,
   FakeArtistWinnerSide,
 } from '../../games/fake-artist/fake-artist.engine';
+import {
+  BigLieConfig,
+  BigLiePublicOption,
+  BigLieRevealedOption,
+} from '../../games/big-lie/big-lie.engine';
+
+export type RemoteBigLiePhase = 'lobby' | 'writing' | 'voting' | 'reveal';
+
+export interface RemoteBigLieSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  role: 'big_lie';
+  ownOptionId: string | null;
+  updatedAt: number;
+}
+
+export interface RemoteBigLieRevealedSummary {
+  realAnswer: string;
+  revealedOptions: BigLieRevealedOption[];
+  pointsByPlayer: Record<string, number>;
+  correctGuessByPlayer: Record<string, boolean>;
+  fooledCountByPlayer: Record<string, number>;
+}
+
+export interface RemoteBigLieState {
+  roundNumber: number;
+  phase: RemoteBigLiePhase;
+  category: string;
+  categoryLabel: string;
+  categoryEmoji: string;
+  prompt: string;
+  writtenPlayerIds: string[];
+  submittedLies: Record<string, string>;
+  publicOptions: BigLiePublicOption[];
+  votes: Record<string, string>;
+  votedPlayerIds: string[];
+  timerEndsAt: number | null;
+  timerSeconds: number;
+  revealedSummary?: RemoteBigLieRevealedSummary | null;
+}
 
 export type RemoteFakeArtistPhase = 'lobby' | 'drawing' | 'voting' | 'last_chance' | 'round_result';
 
@@ -233,12 +274,13 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
   wavelengthState?: RemoteWavelengthState | null;
   fakeArtistState?: RemoteFakeArtistState | null;
+  bigLieState?: RemoteBigLieState | null;
 }
 
 export interface SecretTurnData {
@@ -1588,6 +1630,198 @@ export class RemoteRoomService {
       return { success: true };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Error al enviar intento' };
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "LA GRAN MENTIRA" (BIG LIE)
+  // ==============================================================
+
+  async createOrUpdateBigLieRoom(
+    roomId: string,
+    match: MatchRecord<BigLieConfig, any>,
+    playersData: RemotePlayerInfo[],
+    bigLieState: RemoteBigLieState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: bigLieState.roundNumber,
+      activePlayerId: playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'big-lie',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      bigLieState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateBigLieState(
+    roomId: string,
+    bigLieState: RemoteBigLieState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      bigLieState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async writeBigLiePlayerSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteBigLieSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  listenToMyBigLieSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteBigLieSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteBigLieSecret;
+          onUpdate(data?.role === 'big_lie' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  async submitBigLieText(
+    roomId: string,
+    playerId: string,
+    text: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.bigLieState;
+        if (!st || st.phase !== 'writing') {
+          throw new Error('La fase de escribir mentiras no está activa.');
+        }
+
+        const submittedLies = { ...(st.submittedLies || {}) };
+        submittedLies[playerId] = text.trim();
+        const writtenPlayerIds = Object.keys(submittedLies);
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'bigLieState.submittedLies': submittedLies,
+            'bigLieState.writtenPlayerIds': writtenPlayerIds,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar la mentira' };
+    }
+  }
+
+  async submitBigLieVote(
+    roomId: string,
+    voterPlayerId: string,
+    optionId: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.bigLieState;
+        if (!st || st.phase !== 'voting') {
+          throw new Error('La votación no está abierta.');
+        }
+
+        const votes = { ...(st.votes || {}) };
+        votes[voterPlayerId] = optionId;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'bigLieState.votes': votes,
+            'bigLieState.votedPlayerIds': Object.keys(votes),
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al votar' };
     }
   }
 }

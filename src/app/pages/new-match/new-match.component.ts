@@ -40,8 +40,8 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
             </div>
           </div>
 
-          <!-- Banner de Acceso a Sala Remota si el juego soporta salas (Hitster / El Impostor / Longitud de Onda / Falso Artista) -->
-          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist') {
+          <!-- Banner de Acceso a Sala Remota si el juego soporta salas -->
+          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie') {
             <div class="join-room-promo-card">
               <div class="promo-icon-badge">
                 <span class="material-symbols-outlined">cell_tower</span>
@@ -235,7 +235,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
               <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
             </button>
 
-            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist') {
+            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie') {
               <div class="actions-separator">
                 <span>- o -</span>
               </div>

@@ -11,6 +11,7 @@ import { WAVELENGTH_DEFINITION } from '../../games/wavelength/wavelength.definit
 import { FAKE_ARTIST_DEFINITION } from '../../games/fake-artist/fake-artist.definition';
 import { CHARADES_DEFINITION } from '../../games/charades/charades.definition';
 import { MIMIC_DEFINITION } from '../../games/mimic/mimic.definition';
+import { BIG_LIE_DEFINITION } from '../../games/big-lie/big-lie.definition';
 
 @Injectable({
   providedIn: 'root',
@@ -33,6 +34,7 @@ export class GameRegistryService {
     this.register(FAKE_ARTIST_DEFINITION);
     this.register(CHARADES_DEFINITION);
     this.register(MIMIC_DEFINITION);
+    this.register(BIG_LIE_DEFINITION);
   }
 
   register(definition: GameDefinition): void {
