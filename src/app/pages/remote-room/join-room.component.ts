@@ -40,7 +40,9 @@ import { Unsubscribe } from 'firebase/firestore';
               <h2 class="join-title">Unirse a Sala Remota</h2>
               <span class="badge-beta-chip">BETA</span>
             </div>
-            <p class="join-subtitle">Juega Hitster desde tu dispositivo conectado al Master</p>
+            <p class="join-subtitle">
+              {{ selectedGameHint() === 'impostor' ? 'Juega El Impostor desde tu dispositivo conectado al Master' : 'Conéctate desde tu móvil a una sala de Hitster o El Impostor' }}
+            </p>
           </div>
         </div>
 
@@ -178,7 +180,11 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
+                    @if (currentRoom()?.gameId === 'impostor') {
+                      <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
+                    } @else {
+                      <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
+                    }
                   </div>
 
                   <div class="seat-action">
@@ -948,7 +954,10 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
 
   readonly isFirebaseConfigured = this.remoteRoom.isConfigured;
   readonly currentUserId = this.remoteRoom.currentUserId;
-  readonly gameTheme = computed(() => this.registry.getGame(this.currentRoom()?.gameId || 'hitster')?.metadata?.theme);
+  readonly selectedGameHint = signal<string>('hitster');
+  readonly gameTheme = computed(() =>
+    this.registry.getGame(this.currentRoom()?.gameId || this.selectedGameHint())?.metadata?.theme
+  );
 
   roomCode = signal('');
   currentRoom = signal<RemoteRoomDoc | null>(null);
@@ -967,8 +976,11 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
   private roomUnsub?: Unsubscribe;
 
   ngOnInit(): void {
-    // Si viene por query param ?room=ABC123
+    // Si viene por query param ?room=ABC123 o ?game=impostor
     this.route.queryParams.subscribe((params) => {
+      if (params['game']) {
+        this.selectedGameHint.set(String(params['game']).toLowerCase());
+      }
       const code = params['room'] || params['code'];
       if (code) {
         this.roomCode.set(code.toUpperCase().trim());
@@ -1024,7 +1036,7 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
       if (savedPlayerId) {
         const matchingPlayer = room.players.find((p) => p.id === savedPlayerId);
         if (matchingPlayer && matchingPlayer.claimedByUid === this.currentUserId()) {
-          this.router.navigate(['/match/room', code]);
+          this.navigateToRoom(room);
           return;
         }
       }
@@ -1061,7 +1073,7 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
 
     // Si ya es el mío, navegar directamente
     if (player.claimedByUid === this.currentUserId()) {
-      this.router.navigate(['/match/room', room.roomId]);
+      this.navigateToRoom(room);
       return;
     }
 
@@ -1072,9 +1084,17 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
     this.isClaiming.set(false);
 
     if (res.success) {
-      this.router.navigate(['/match/room', room.roomId]);
+      this.navigateToRoom(room);
     } else {
       this.errorMessage.set(res.message || 'No se pudo seleccionar este jugador.');
+    }
+  }
+
+  private navigateToRoom(room: RemoteRoomDoc): void {
+    if (room.gameId === 'impostor') {
+      this.router.navigate(['/match/room/impostor', room.roomId]);
+    } else {
+      this.router.navigate(['/match/room', room.roomId]);
     }
   }
 

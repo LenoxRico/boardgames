@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#2e1026"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <radialGradient id="spot" cx="72%" cy="48%" r="45%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.4"/>
+      <stop offset="60%" stop-color="#8b5cf6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="320" rx="24" fill="url(#bg)"/>
+  <circle cx="580" cy="155" r="220" fill="url(#spot)"/>
+
+  <!-- Ondas de sospecha -->
+  <g fill="none" stroke="#f43f5e" stroke-opacity="0.25" stroke-width="2">
+    <circle cx="590" cy="160" r="130" stroke-dasharray="10,8"/>
+    <circle cx="590" cy="160" r="95"/>
+    <circle cx="590" cy="160" r="165" stroke="#a855f7" stroke-opacity="0.18"/>
+  </g>
+
+  <!-- Cartas de rol -->
+  <g transform="translate(495, 78) rotate(-12)">
+    <rect width="108" height="156" rx="14" fill="#1e293b" stroke="#22c55e" stroke-width="2.5"/>
+    <text x="54" y="54" text-anchor="middle" font-size="30">🛡️</text>
+    <text x="54" y="92" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="800" fill="#86efac">CIVIL</text>
+    <rect x="20" y="110" width="68" height="10" rx="5" fill="#22c55e" opacity="0.35"/>
+    <rect x="30" y="128" width="48" height="8" rx="4" fill="#22c55e" opacity="0.2"/>
+  </g>
+
+  <g transform="translate(575, 86) rotate(10)">
+    <rect width="112" height="162" rx="14" fill="#2d0f1e" stroke="#ef4444" stroke-width="3"/>
+    <text x="56" y="58" text-anchor="middle" font-size="34">🕵️</text>
+    <text x="56" y="96" text-anchor="middle" font-family="system-ui, sans-serif" font-size="13" font-weight="900" fill="#fca5a5">IMPOSTOR</text>
+    <text x="56" y="126" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" font-weight="900" fill="#f43f5e">???</text>
+  </g>
+
+  <!-- Título decorativo -->
+  <g transform="translate(56, 118)">
+    <rect x="0" y="-42" width="116" height="26" rx="13" fill="#ef4444" fill-opacity="0.22" stroke="#ef4444" stroke-opacity="0.5"/>
+    <text x="58" y="-25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#fca5a5" letter-spacing="1">DEDUCCIÓN SOCIAL</text>
+    <text x="0" y="24" font-family="system-ui, sans-serif" font-size="52" font-weight="900" fill="#ffffff">El Impostor</text>
+    <text x="0" y="58" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">Da una pista sutil, descubre al infiltrado</text>
+    <text x="0" y="82" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">y no dejes que adivine la palabra secreta.</text>
+  </g>
+</svg>

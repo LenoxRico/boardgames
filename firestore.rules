@@ -1,37 +1,216 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
+
+    // ===============================================================
+    // Modelo de Datos Asumido
+    // ===============================================================
+    //
+    // Colección: rooms
+    // ID de documento: {roomId} (código de sala alfanumérico, máx. 32 caracteres)
+    // Campos principales (Hitster y modos multijugador como El Impostor):
+    //   - masterUid: string (requerido, inmutable, 1-128 chars) - UID del anfitrión/Master
+    //   - roomId: string (opcional, inmutable tras creación, 1-32 chars) - debe coincidir con el ID
+    //   - matchId: string (opcional, máx. 128 chars) - ID local de la partida
+    //   - gameId: string (opcional, máx. 64 chars) - identificador del juego ('hitster', 'impostor', etc.)
+    //   - status: string (opcional, máx. 32 chars) - estado de la sala
+    //   - masterPlayerId: string | null (opcional, máx. 128 chars) - jugador asignado al Master
+    //   - winnerPlayerId: string | null (opcional, máx. 128 chars) - jugador ganador
+    //   - players: list (opcional, máx. 50 elementos) - lista de jugadores públicos de la sala
+    //   - createdAt: number | timestamp (opcional, inmutable tras creación)
+    //   - updatedAt: number | timestamp (opcional)
+    //   - config / turn / estado específico del juego (permitidos hasta 30 claves totales)
+    //
+    // Subcolección: rooms/{roomId}/secret_turn
+    // ID de documento: {turnDoc} (ej. 'current')
+    // Campos (Hitster - anti-spoilers de audio):
+    //   - allowedUid: string (requerido, máx. 128 chars; '' al limpiar turno)
+    //   - previewUrl: string (requerido, máx. 2048 chars)
+    //   - title: string (requerido, máx. 300 chars)
+    //   - artist: string (requerido, máx. 300 chars)
+    //   - year: number (requerido, 0-3000)
+    //
+    // Subcolección: rooms/{roomId}/player_secrets
+    // ID de documento: {targetUid} (UID de Firebase Auth del jugador propietario del secreto)
+    // Campos (El Impostor - rol y palabra secreta privados por jugador; esquema extensible hasta 25 claves):
+    //   - role: string | null (opcional, máx. 50 chars)
+    //   - word: string | null (opcional, máx. 200 chars)
+    //   - secretWord: string | null (opcional, máx. 200 chars)
+    //   - hint: string | null (opcional, máx. 500 chars)
+    //   - category: string | null (opcional, máx. 100 chars)
+    //   - categoryLabel: string | null (opcional, máx. 100 chars)
+    //   - playerId: string | null (opcional, máx. 128 chars)
+    //   - playerName: string | null (opcional, máx. 100 chars)
+    //   - allowedUid: string | null (opcional; si no es vacío, debe coincidir con targetUid)
+    //   - targetUid: string (opcional; debe coincidir con targetUid)
+    //   - uid: string (opcional; debe coincidir con targetUid)
+    //   - round / roundNumber: number (opcional, 0-10000)
+    //   - isImpostor / isInfiltrate: bool (opcional)
+    //   - createdAt / updatedAt: number | timestamp (opcional)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Funciones Auxiliares
+    // ===============================================================
+
+    // Verifica que el usuario tenga sesión iniciada (incluye Auth anónimo)
     function isAuthenticated() {
       return request.auth != null;
     }
+
+    // Verifica si el usuario autenticado es el propietario del recurso por UID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verifica si el usuario creó el documento asignándose correctamente como masterUid
+    function uidUnchanged() {
+      return !('masterUid' in request.resource.data) ||
+        request.resource.data.masterUid == request.auth.uid;
+    }
+
+    // Verifica que masterUid no haya sido modificado en una actualización
+    function uidNotModified() {
+      return !('masterUid' in request.resource.data) ||
+        request.resource.data.masterUid == resource.data.masterUid;
+    }
+
+    // Verifica que los campos indicados no hayan cambiado respecto al documento previo
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Verifica si la sala existe y el usuario autenticado es su Master
+    function isRoomMaster(roomId) {
+      let roomPath = /databases/$(database)/documents/rooms/$(roomId);
+      return isAuthenticated() &&
+        exists(roomPath) &&
+        get(roomPath).data.masterUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // Validadores de Dominio (usados tanto en create como en update)
+    // ===============================================================
+
+    // Valida la estructura básica de una sala multijugador (Hitster y El Impostor)
+    function isValidRoom(data) {
+      return data.keys().hasAll(['masterUid']) &&
+        data.keys().size() <= 30 &&
+        data.masterUid is string &&
+        data.masterUid.size() > 0 &&
+        data.masterUid.size() <= 128 &&
+        (!('roomId' in data) || (data.roomId is string && data.roomId.size() > 0 && data.roomId.size() <= 32)) &&
+        (!('matchId' in data) || (data.matchId is string && data.matchId.size() <= 128)) &&
+        (!('gameId' in data) || (data.gameId is string && data.gameId.size() <= 64)) &&
+        (!('status' in data) || (data.status is string && data.status.size() <= 32)) &&
+        (!('masterPlayerId' in data) || data.masterPlayerId == null || (data.masterPlayerId is string && data.masterPlayerId.size() <= 128)) &&
+        (!('winnerPlayerId' in data) || data.winnerPlayerId == null || (data.winnerPlayerId is string && data.winnerPlayerId.size() <= 128)) &&
+        (!('players' in data) || (data.players is list && data.players.size() <= 50)) &&
+        (!('createdAt' in data) || data.createdAt is number || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is number || data.updatedAt is timestamp);
+    }
+
+    // Valida el documento secreto del turno en Hitster (incluye el estado vacío al limpiar)
+    function isValidSecretTurn(data) {
+      return data.keys().hasAll(['allowedUid', 'previewUrl', 'title', 'artist', 'year']) &&
+        data.keys().hasOnly(['allowedUid', 'previewUrl', 'title', 'artist', 'year']) &&
+        data.allowedUid is string && data.allowedUid.size() <= 128 &&
+        data.previewUrl is string && data.previewUrl.size() <= 2048 &&
+        data.title is string && data.title.size() <= 300 &&
+        data.artist is string && data.artist.size() <= 300 &&
+        data.year is number && data.year >= 0 && data.year <= 3000;
+    }
+
+    // Valida los datos privados por jugador en El Impostor (rol/palabra secreta)
+    function isValidPlayerSecret(data, targetUid) {
+      return data.keys().size() > 0 &&
+        data.keys().size() <= 25 &&
+        (!('role' in data) || data.role == null || (data.role is string && data.role.size() <= 50)) &&
+        (!('word' in data) || data.word == null || (data.word is string && data.word.size() <= 200)) &&
+        (!('secretWord' in data) || data.secretWord == null || (data.secretWord is string && data.secretWord.size() <= 200)) &&
+        (!('hint' in data) || data.hint == null || (data.hint is string && data.hint.size() <= 500)) &&
+        (!('category' in data) || data.category == null || (data.category is string && data.category.size() <= 100)) &&
+        (!('categoryLabel' in data) || data.categoryLabel == null || (data.categoryLabel is string && data.categoryLabel.size() <= 100)) &&
+        (!('playerId' in data) || data.playerId == null || (data.playerId is string && data.playerId.size() <= 128)) &&
+        (!('playerName' in data) || data.playerName == null || (data.playerName is string && data.playerName.size() <= 100)) &&
+        (!('allowedUid' in data) || data.allowedUid == null || data.allowedUid == '' || data.allowedUid == targetUid) &&
+        (!('targetUid' in data) || data.targetUid == targetUid) &&
+        (!('uid' in data) || data.uid == targetUid) &&
+        (!('round' in data) || (data.round is number && data.round >= 0 && data.round <= 10000)) &&
+        (!('roundNumber' in data) || (data.roundNumber is number && data.roundNumber >= 0 && data.roundNumber <= 10000)) &&
+        (!('isImpostor' in data) || data.isImpostor is bool) &&
+        (!('isInfiltrate' in data) || data.isInfiltrate is bool) &&
+        (!('createdAt' in data) || data.createdAt is number || data.createdAt is timestamp) &&
+        (!('updatedAt' in data) || data.updatedAt is number || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
+    // Reglas de Colecciones
+    // ===============================================================
 
     match /rooms/{roomId} {
       // Cualquier cliente autenticado (anónimo) puede leer los datos públicos de la sala
       allow read: if isAuthenticated();
 
-      // Solo el creador inicial puede establecerse como masterUid
-      allow create: if isAuthenticated() && request.resource.data.masterUid == request.auth.uid;
+      // Solo el creador inicial puede establecerse como masterUid con esquema válido
+      allow create: if isAuthenticated() &&
+        request.resource.data.masterUid == request.auth.uid &&
+        uidUnchanged() &&
+        isValidRoom(request.resource.data) &&
+        (!('roomId' in request.resource.data) || request.resource.data.roomId == roomId);
 
-      // Actualizaciones permitidas para el flujo de juego coordinado
-      allow update: if isAuthenticated();
+      // Actualizaciones permitidas para el flujo de juego coordinado, protegiendo masterUid y metadatos inmutables
+      allow update: if isAuthenticated() &&
+        isValidRoom(request.resource.data) &&
+        uidNotModified() &&
+        areImmutableFieldsUnchanged(['masterUid']) &&
+        (!('roomId' in resource.data) || request.resource.data.roomId == resource.data.roomId) &&
+        (!('createdAt' in resource.data) || request.resource.data.createdAt == resource.data.createdAt);
 
       // Solo el Master puede eliminar la sala
       allow delete: if isAuthenticated() && resource.data.masterUid == request.auth.uid;
 
-      // Subcolección privada Anti-Spoilers (URL de audio secreta)
+      // Subcolección privada Anti-Spoilers de Hitster (URL de audio y metadatos del turno)
       match /secret_turn/{turnDoc} {
-        // Solo pueden leer: el jugador en turno (allowedUid) o el Master de la sala
+        // Solo pueden leer: el Master de la sala o el jugador en turno (allowedUid)
         allow read: if isAuthenticated() && (
-          request.auth.uid == resource.data.allowedUid ||
-          request.auth.uid == get(/databases/$(database)/documents/rooms/$(roomId)).data.masterUid
+          isRoomMaster(roomId) ||
+          (resource != null && request.auth.uid == resource.data.allowedUid)
         );
 
-        // Solo el Master puede crear o actualizar el documento secreto del turno
-        allow write: if isAuthenticated() && (
-          request.auth.uid == get(/databases/$(database)/documents/rooms/$(roomId)).data.masterUid
-        );
+        // Solo el Master puede crear, actualizar o eliminar el documento secreto del turno
+        allow create: if isRoomMaster(roomId) &&
+          isValidSecretTurn(request.resource.data);
+
+        allow update: if isRoomMaster(roomId) &&
+          isValidSecretTurn(request.resource.data);
+
+        allow delete: if isRoomMaster(roomId);
       }
+
+      // Subcolección privada por jugador para "El Impostor" (rol y palabra secreta)
+      match /player_secrets/{targetUid} {
+        // Solo el jugador dueño del secreto o el Master de la sala pueden leer su rol/palabra secreta
+        allow read: if isAuthenticated() && (
+          isOwner(targetUid) ||
+          isRoomMaster(roomId)
+        );
+
+        // Solo el Master de la sala puede crear, actualizar o eliminar los secretos de los jugadores
+        allow create: if isRoomMaster(roomId) &&
+          isValidPlayerSecret(request.resource.data, targetUid);
+
+        allow update: if isRoomMaster(roomId) &&
+          isValidPlayerSecret(request.resource.data, targetUid);
+
+        allow delete: if isRoomMaster(roomId);
+      }
+    }
+
+    // Denegación por defecto para cualquier otra ruta no declarada explícitamente
+    match /{document=**} {
+      allow read, write: if false;
     }
   }
 }

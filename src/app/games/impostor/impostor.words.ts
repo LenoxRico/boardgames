@@ -1,0 +1,211 @@
+export type ImpostorCategory =
+  | 'remix'
+  | 'animales'
+  | 'comida'
+  | 'lugares'
+  | 'objetos'
+  | 'deportes'
+  | 'cine_tv'
+  | 'profesiones'
+  | 'tecnologia';
+
+export type ImpostorDifficulty = 'all' | 'facil' | 'medio' | 'dificil';
+
+export interface ImpostorWordPair {
+  id: string;
+  word: string;
+  infiltrateWord: string;
+  category: Exclude<ImpostorCategory, 'remix'>;
+  difficulty: Exclude<ImpostorDifficulty, 'all'>;
+}
+
+export const IMPOSTOR_CATEGORY_LABELS: Record<ImpostorCategory, { label: string; emoji: string }> = {
+  remix: { label: 'Remix (Todas)', emoji: '🎲' },
+  animales: { label: 'Animales', emoji: '🦁' },
+  comida: { label: 'Comida y Bebidas', emoji: '🍕' },
+  lugares: { label: 'Lugares y Viajes', emoji: '🏖️' },
+  objetos: { label: 'Objetos Cotidianos', emoji: '🔑' },
+  deportes: { label: 'Deportes y Juegos', emoji: '⚽' },
+  cine_tv: { label: 'Cine, Series y Pop', emoji: '🎬' },
+  profesiones: { label: 'Profesiones', emoji: '👩‍⚕️' },
+  tecnologia: { label: 'Tecnología y Gaming', emoji: '🎮' },
+};
+
+export const IMPOSTOR_WORD_BANK: ImpostorWordPair[] = [
+  // ANIMALES
+  { id: 'an_1', word: 'León', infiltrateWord: 'Tigre', category: 'animales', difficulty: 'facil' },
+  { id: 'an_2', word: 'Delfín', infiltrateWord: 'Ballena', category: 'animales', difficulty: 'facil' },
+  { id: 'an_3', word: 'Perro', infiltrateWord: 'Lobo', category: 'animales', difficulty: 'facil' },
+  { id: 'an_4', word: 'Gato', infiltrateWord: 'Pantera', category: 'animales', difficulty: 'facil' },
+  { id: 'an_5', word: 'Pingüino', infiltrateWord: 'Foca', category: 'animales', difficulty: 'facil' },
+  { id: 'an_6', word: 'Águila', infiltrateWord: 'Halcón', category: 'animales', difficulty: 'medio' },
+  { id: 'an_7', word: 'Elefante', infiltrateWord: 'Rinoceronte', category: 'animales', difficulty: 'facil' },
+  { id: 'an_8', word: 'Jirafa', infiltrateWord: 'Cebra', category: 'animales', difficulty: 'facil' },
+  { id: 'an_9', word: 'Cocodrilo', infiltrateWord: 'Caimán', category: 'animales', difficulty: 'medio' },
+  { id: 'an_10', word: 'Pulpo', infiltrateWord: 'Calamar', category: 'animales', difficulty: 'medio' },
+  { id: 'an_11', word: 'Mariposa', infiltrateWord: 'Polilla', category: 'animales', difficulty: 'medio' },
+  { id: 'an_12', word: 'Búho', infiltrateWord: 'Lechuza', category: 'animales', difficulty: 'dificil' },
+  { id: 'an_13', word: 'Caballo', infiltrateWord: 'Burro', category: 'animales', difficulty: 'facil' },
+  { id: 'an_14', word: 'Camello', infiltrateWord: 'Dromedario', category: 'animales', difficulty: 'dificil' },
+  { id: 'an_15', word: 'Canguro', infiltrateWord: 'Koala', category: 'animales', difficulty: 'facil' },
+  { id: 'an_16', word: 'Tiburón', infiltrateWord: 'Orca', category: 'animales', difficulty: 'medio' },
+  { id: 'an_17', word: 'Rana', infiltrateWord: 'Sapo', category: 'animales', difficulty: 'medio' },
+  { id: 'an_18', word: 'Abeja', infiltrateWord: 'Avispa', category: 'animales', difficulty: 'medio' },
+  { id: 'an_19', word: 'Oso polar', infiltrateWord: 'Oso pardo', category: 'animales', difficulty: 'facil' },
+  { id: 'an_20', word: 'Flamenco', infiltrateWord: 'Garza', category: 'animales', difficulty: 'dificil' },
+  { id: 'an_21', word: 'Hamster', infiltrateWord: 'Cobaya', category: 'animales', difficulty: 'medio' },
+  { id: 'an_22', word: 'Camaleón', infiltrateWord: 'Iguana', category: 'animales', difficulty: 'dificil' },
+
+  // COMIDA Y BEBIDAS
+  { id: 'co_1', word: 'Pizza', infiltrateWord: 'Lasaña', category: 'comida', difficulty: 'facil' },
+  { id: 'co_2', word: 'Hamburguesa', infiltrateWord: 'Sándwich', category: 'comida', difficulty: 'facil' },
+  { id: 'co_3', word: 'Sushi', infiltrateWord: 'Ceviche', category: 'comida', difficulty: 'medio' },
+  { id: 'co_4', word: 'Taco', infiltrateWord: 'Burrito', category: 'comida', difficulty: 'facil' },
+  { id: 'co_5', word: 'Helado', infiltrateWord: 'Yogurt', category: 'comida', difficulty: 'facil' },
+  { id: 'co_6', word: 'Café', infiltrateWord: 'Té', category: 'comida', difficulty: 'facil' },
+  { id: 'co_7', word: 'Chocolate', infiltrateWord: 'Caramelo', category: 'comida', difficulty: 'facil' },
+  { id: 'co_8', word: 'Empanada', infiltrateWord: 'Arepa', category: 'comida', difficulty: 'medio' },
+  { id: 'co_9', word: 'Paella', infiltrateWord: 'Risotto', category: 'comida', difficulty: 'medio' },
+  { id: 'co_10', word: 'Croissant', infiltrateWord: 'Dona', category: 'comida', difficulty: 'facil' },
+  { id: 'co_11', word: 'Cerveza', infiltrateWord: 'Vino', category: 'comida', difficulty: 'facil' },
+  { id: 'co_12', word: 'Limonada', infiltrateWord: 'Naranjada', category: 'comida', difficulty: 'facil' },
+  { id: 'co_13', word: 'Palomitas', infiltrateWord: 'Nachos', category: 'comida', difficulty: 'facil' },
+  { id: 'co_14', word: 'Panqueque', infiltrateWord: 'Waffle', category: 'comida', difficulty: 'medio' },
+  { id: 'co_15', word: 'Ramen', infiltrateWord: 'Sopa', category: 'comida', difficulty: 'medio' },
+  { id: 'co_16', word: 'Guacamole', infiltrateWord: 'Hummus', category: 'comida', difficulty: 'dificil' },
+  { id: 'co_17', word: 'Churro', infiltrateWord: 'Buñuelo', category: 'comida', difficulty: 'medio' },
+  { id: 'co_18', word: 'Manzana', infiltrateWord: 'Pera', category: 'comida', difficulty: 'facil' },
+  { id: 'co_19', word: 'Mango', infiltrateWord: 'Papaya', category: 'comida', difficulty: 'medio' },
+  { id: 'co_20', word: 'Pastel', infiltrateWord: 'Flan', category: 'comida', difficulty: 'facil' },
+  { id: 'co_21', word: 'Macarrones', infiltrateWord: 'Espagueti', category: 'comida', difficulty: 'facil' },
+  { id: 'co_22', word: 'Tiramisú', infiltrateWord: 'Cheesecake', category: 'comida', difficulty: 'dificil' },
+
+  // LUGARES Y VIAJES
+  { id: 'lu_1', word: 'Playa', infiltrateWord: 'Piscina', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_2', word: 'Aeropuerto', infiltrateWord: 'Estación de tren', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_3', word: 'Hospital', infiltrateWord: 'Farmacia', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_4', word: 'Cine', infiltrateWord: 'Teatro', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_5', word: 'Biblioteca', infiltrateWord: 'Librería', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_6', word: 'Museo', infiltrateWord: 'Galería de arte', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_7', word: 'Gimnasio', infiltrateWord: 'Parque', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_8', word: 'Supermercado', infiltrateWord: 'Mercado', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_9', word: 'Restaurante', infiltrateWord: 'Cafetería', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_10', word: 'Hotel', infiltrateWord: 'Cabaña', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_11', word: 'Volcán', infiltrateWord: 'Montaña', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_12', word: 'Desierto', infiltrateWord: 'Sabana', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_13', word: 'Submarino', infiltrateWord: 'Crucero', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_14', word: 'Castillo', infiltrateWord: 'Palacio', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_15', word: 'Circo', infiltrateWord: 'Feria', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_16', word: 'Zoológico', infiltrateWord: 'Acuario', category: 'lugares', difficulty: 'facil' },
+  { id: 'lu_17', word: 'Casino', infiltrateWord: 'Discoteca', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_18', word: 'Iglesia', infiltrateWord: 'Catedral', category: 'lugares', difficulty: 'dificil' },
+  { id: 'lu_19', word: 'Estadio', infiltrateWord: 'Coliseo', category: 'lugares', difficulty: 'medio' },
+  { id: 'lu_20', word: 'Faro', infiltrateWord: 'Muelle', category: 'lugares', difficulty: 'dificil' },
+  { id: 'lu_21', word: 'Cueva', infiltrateWord: 'Túnel', category: 'lugares', difficulty: 'dificil' },
+  { id: 'lu_22', word: 'Banco', infiltrateWord: 'Oficina', category: 'lugares', difficulty: 'facil' },
+
+  // OBJETOS COTIDIANOS
+  { id: 'ob_1', word: 'Paraguas', infiltrateWord: 'Impermeable', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_2', word: 'Espejo', infiltrateWord: 'Ventana', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_3', word: 'Almohada', infiltrateWord: 'Cojín', category: 'objetos', difficulty: 'medio' },
+  { id: 'ob_4', word: 'Tijeras', infiltrateWord: 'Cuchillo', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_5', word: 'Cepillo', infiltrateWord: 'Peine', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_6', word: 'Mochila', infiltrateWord: 'Maleta', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_7', word: 'Reloj', infiltrateWord: 'Cronómetro', category: 'objetos', difficulty: 'medio' },
+  { id: 'ob_8', word: 'Lámpara', infiltrateWord: 'Linterna', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_9', word: 'Vela', infiltrateWord: 'Fósforo', category: 'objetos', difficulty: 'medio' },
+  { id: 'ob_10', word: 'Llave', infiltrateWord: 'Candado', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_11', word: 'Gafas de sol', infiltrateWord: 'Lentes', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_12', word: 'Sartén', infiltrateWord: 'Olla', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_13', word: 'Microondas', infiltrateWord: 'Horno', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_14', word: 'Guitarra', infiltrateWord: 'Ukelele', category: 'objetos', difficulty: 'medio' },
+  { id: 'ob_15', word: 'Piano', infiltrateWord: 'Acordeón', category: 'objetos', difficulty: 'medio' },
+  { id: 'ob_16', word: 'Brújula', infiltrateWord: 'Mapa', category: 'objetos', difficulty: 'dificil' },
+  { id: 'ob_17', word: 'Telescopio', infiltrateWord: 'Microscopio', category: 'objetos', difficulty: 'dificil' },
+  { id: 'ob_18', word: 'Bicicleta', infiltrateWord: 'Patineta', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_19', word: 'Termo', infiltrateWord: 'Botella', category: 'objetos', difficulty: 'medio' },
+  { id: 'ob_20', word: 'Ventilador', infiltrateWord: 'Aire acondicionado', category: 'objetos', difficulty: 'facil' },
+  { id: 'ob_21', word: 'Secador', infiltrateWord: 'Plancha de pelo', category: 'objetos', difficulty: 'dificil' },
+
+  // DEPORTES Y JUEGOS
+  { id: 'de_1', word: 'Fútbol', infiltrateWord: 'Fútbol sala', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_2', word: 'Tenis', infiltrateWord: 'Pádel', category: 'deportes', difficulty: 'medio' },
+  { id: 'de_3', word: 'Baloncesto', infiltrateWord: 'Voleibol', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_4', word: 'Ajedrez', infiltrateWord: 'Damas', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_5', word: 'Boxeo', infiltrateWord: 'Karate', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_6', word: 'Natación', infiltrateWord: 'Waterpolo', category: 'deportes', difficulty: 'medio' },
+  { id: 'de_7', word: 'Golf', infiltrateWord: 'Minigolf', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_8', word: 'Surf', infiltrateWord: 'Skate', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_9', word: 'Esquí', infiltrateWord: 'Snowboard', category: 'deportes', difficulty: 'medio' },
+  { id: 'de_10', word: 'Béisbol', infiltrateWord: 'Críquet', category: 'deportes', difficulty: 'dificil' },
+  { id: 'de_11', word: 'Póker', infiltrateWord: 'Blackjack', category: 'deportes', difficulty: 'medio' },
+  { id: 'de_12', word: 'Bolos', infiltrateWord: 'Billar', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_13', word: 'Maratón', infiltrateWord: 'Triatlón', category: 'deportes', difficulty: 'dificil' },
+  { id: 'de_14', word: 'Esgrima', infiltrateWord: 'Tiro con arco', category: 'deportes', difficulty: 'dificil' },
+  { id: 'de_15', word: 'Rugby', infiltrateWord: 'Fútbol americano', category: 'deportes', difficulty: 'medio' },
+  { id: 'de_16', word: 'Yoga', infiltrateWord: 'Pilates', category: 'deportes', difficulty: 'medio' },
+  { id: 'de_17', word: 'Ciclismo', infiltrateWord: 'Spinning', category: 'deportes', difficulty: 'facil' },
+  { id: 'de_18', word: 'Paracaidismo', infiltrateWord: 'Puenting', category: 'deportes', difficulty: 'dificil' },
+
+  // CINE, SERIES Y CULTURA POP
+  { id: 'ci_1', word: 'Harry Potter', infiltrateWord: 'El Señor de los Anillos', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_2', word: 'Star Wars', infiltrateWord: 'Star Trek', category: 'cine_tv', difficulty: 'medio' },
+  { id: 'ci_3', word: 'Batman', infiltrateWord: 'Spider-Man', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_4', word: 'Shrek', infiltrateWord: 'Toy Story', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_5', word: 'Titanic', infiltrateWord: 'Romeo y Julieta', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_6', word: 'Vampiro', infiltrateWord: 'Hombre lobo', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_7', word: 'Zombi', infiltrateWord: 'Fantasma', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_8', word: 'Pirata', infiltrateWord: 'Vikingo', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_9', word: 'Ninja', infiltrateWord: 'Samurái', category: 'cine_tv', difficulty: 'medio' },
+  { id: 'ci_10', word: 'Jurassic Park', infiltrateWord: 'King Kong', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_11', word: 'Friends', infiltrateWord: 'How I Met Your Mother', category: 'cine_tv', difficulty: 'medio' },
+  { id: 'ci_12', word: 'Stranger Things', infiltrateWord: 'Dark', category: 'cine_tv', difficulty: 'dificil' },
+  { id: 'ci_13', word: 'Los Simpson', infiltrateWord: 'Padre de Familia', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_14', word: 'Mario Bros', infiltrateWord: 'Sonic', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_15', word: 'Pokémon', infiltrateWord: 'Digimon', category: 'cine_tv', difficulty: 'medio' },
+  { id: 'ci_16', word: 'James Bond', infiltrateWord: 'Misión Imposible', category: 'cine_tv', difficulty: 'medio' },
+  { id: 'ci_17', word: 'Drácula', infiltrateWord: 'Frankenstein', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_18', word: 'Avatar', infiltrateWord: 'Dune', category: 'cine_tv', difficulty: 'dificil' },
+  { id: 'ci_19', word: 'Concierto', infiltrateWord: 'Festival', category: 'cine_tv', difficulty: 'facil' },
+  { id: 'ci_20', word: 'Óscar', infiltrateWord: 'Grammy', category: 'cine_tv', difficulty: 'medio' },
+
+  // PROFESIONES
+  { id: 'pr_1', word: 'Médico', infiltrateWord: 'Enfermero', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_2', word: 'Bombero', infiltrateWord: 'Policía', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_3', word: 'Chef', infiltrateWord: 'Panadero', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_4', word: 'Piloto', infiltrateWord: 'Astronauta', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_5', word: 'Arquitecto', infiltrateWord: 'Ingeniero', category: 'profesiones', difficulty: 'medio' },
+  { id: 'pr_6', word: 'Abogado', infiltrateWord: 'Juez', category: 'profesiones', difficulty: 'medio' },
+  { id: 'pr_7', word: 'Profesor', infiltrateWord: 'Tutor', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_8', word: 'Fotógrafo', infiltrateWord: 'Camarógrafo', category: 'profesiones', difficulty: 'medio' },
+  { id: 'pr_9', word: 'Dentista', infiltrateWord: 'Veterinario', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_10', word: 'Detective', infiltrateWord: 'Espía', category: 'profesiones', difficulty: 'medio' },
+  { id: 'pr_11', word: 'Carpintero', infiltrateWord: 'Albañil', category: 'profesiones', difficulty: 'medio' },
+  { id: 'pr_12', word: 'Mago', infiltrateWord: 'Payaso', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_13', word: 'Periodista', infiltrateWord: 'Escritor', category: 'profesiones', difficulty: 'dificil' },
+  { id: 'pr_14', word: 'Buzo', infiltrateWord: 'Socorrista', category: 'profesiones', difficulty: 'dificil' },
+  { id: 'pr_15', word: 'Peluquero', infiltrateWord: 'Maquillador', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_16', word: 'DJ', infiltrateWord: 'Músico', category: 'profesiones', difficulty: 'facil' },
+  { id: 'pr_17', word: 'Arqueólogo', infiltrateWord: 'Historiador', category: 'profesiones', difficulty: 'dificil' },
+  { id: 'pr_18', word: 'Mecánico', infiltrateWord: 'Electricista', category: 'profesiones', difficulty: 'medio' },
+
+  // TECNOLOGÍA Y GAMING
+  { id: 'te_1', word: 'Smartphone', infiltrateWord: 'Tablet', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_2', word: 'Laptop', infiltrateWord: 'Computadora', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_3', word: 'Auriculares', infiltrateWord: 'Altavoz', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_4', word: 'Wi-Fi', infiltrateWord: 'Bluetooth', category: 'tecnologia', difficulty: 'medio' },
+  { id: 'te_5', word: 'Instagram', infiltrateWord: 'TikTok', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_6', word: 'WhatsApp', infiltrateWord: 'Telegram', category: 'tecnologia', difficulty: 'medio' },
+  { id: 'te_7', word: 'YouTube', infiltrateWord: 'Twitch', category: 'tecnologia', difficulty: 'medio' },
+  { id: 'te_8', word: 'Netflix', infiltrateWord: 'Spotify', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_9', word: 'Minecraft', infiltrateWord: 'Roblox', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_10', word: 'Fortnite', infiltrateWord: 'Call of Duty', category: 'tecnologia', difficulty: 'medio' },
+  { id: 'te_11', word: 'Dron', infiltrateWord: 'Robot', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_12', word: 'Impresora 3D', infiltrateWord: 'Escáner', category: 'tecnologia', difficulty: 'dificil' },
+  { id: 'te_13', word: 'GPS', infiltrateWord: 'Brújula digital', category: 'tecnologia', difficulty: 'dificil' },
+  { id: 'te_14', word: 'Contraseña', infiltrateWord: 'Huella digital', category: 'tecnologia', difficulty: 'medio' },
+  { id: 'te_15', word: 'Inteligencia Artificial', infiltrateWord: 'Algoritmo', category: 'tecnologia', difficulty: 'dificil' },
+  { id: 'te_16', word: 'Consola', infiltrateWord: 'Control', category: 'tecnologia', difficulty: 'facil' },
+  { id: 'te_17', word: 'Realidad Virtual', infiltrateWord: 'Holograma', category: 'tecnologia', difficulty: 'dificil' },
+  { id: 'te_18', word: 'Satélite', infiltrateWord: 'Cohete', category: 'tecnologia', difficulty: 'medio' },
+];

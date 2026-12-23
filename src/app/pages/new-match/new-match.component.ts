@@ -40,8 +40,8 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
             </div>
           </div>
 
-          <!-- Banner de Acceso a Sala Remota si es Hitster -->
-          @if (game.metadata.id === 'hitster') {
+          <!-- Banner de Acceso a Sala Remota si el juego soporta salas (Hitster / El Impostor) -->
+          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor') {
             <div class="join-room-promo-card">
               <div class="promo-icon-badge">
                 <span class="material-symbols-outlined">cell_tower</span>
@@ -52,7 +52,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
                   Si otro jugador ya creó la sala en su dispositivo, entra aquí con tu móvil para participar.
                 </p>
               </div>
-              <a routerLink="/match/join" class="btn-join-promo">
+              <a routerLink="/match/join" [queryParams]="{ game: game.metadata.id }" class="btn-join-promo">
                 <span>Unirse a Sala</span>
                 <span class="btn-beta-tag">BETA</span>
                 <span class="material-symbols-outlined">arrow_forward</span>
@@ -183,7 +183,18 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
                           >
                             -
                           </button>
-                          <span class="stepper-val tabular-nums">{{ configValues()[opt.key] }}</span>
+                          <input
+                            type="number"
+                            inputmode="numeric"
+                            class="stepper-val tabular-nums"
+                            [attr.min]="opt.min ?? null"
+                            [attr.max]="opt.max ?? null"
+                            [value]="configValues()[opt.key]"
+                            (input)="onNumberConfigInput(opt.key, $event)"
+                            (blur)="normalizeNumberConfig(opt.key, $event, opt.min, opt.max, opt.defaultValue)"
+                            (keyup.enter)="onNumberConfigEnter($event)"
+                            [attr.aria-label]="opt.label"
+                          />
                           <button
                             type="button"
                             class="stepper-btn"
@@ -224,7 +235,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
               <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
             </button>
 
-            @if (game.metadata.id === 'hitster') {
+            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor') {
               <div class="actions-separator">
                 <span>- o -</span>
               </div>
@@ -728,9 +739,31 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
     .stepper-val {
       font-size: 16px;
       font-weight: 800;
-      min-width: 30px;
+      width: 52px;
+      min-width: 38px;
+      height: 32px;
+      padding: 0 4px;
       text-align: center;
       color: var(--color-primary);
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      font-family: inherit;
+      outline: none;
+      -moz-appearance: textfield;
+      appearance: textfield;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .stepper-val::-webkit-outer-spin-button,
+    .stepper-val::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    .stepper-val:focus {
+      border-color: var(--color-primary);
+      background: var(--color-surface-container-high);
     }
 
     .config-select-control {
@@ -943,6 +976,39 @@ export class NewMatchComponent {
     });
   }
 
+  onNumberConfigInput(key: string, event: Event): void {
+    const raw = (event.target as HTMLInputElement).value;
+    if (raw.trim() === '') return;
+    const parsed = parseInt(raw, 10);
+    if (!Number.isNaN(parsed)) {
+      this.configValues.update((cfg) => ({ ...cfg, [key]: parsed }));
+    }
+  }
+
+  normalizeNumberConfig(
+    key: string,
+    event: Event,
+    min?: number,
+    max?: number,
+    defaultValue?: any
+  ): void {
+    const input = event.target as HTMLInputElement;
+    const raw = input.value.trim();
+    const fallback = Number(defaultValue ?? min ?? 0);
+    let val = raw === '' ? fallback : parseInt(raw, 10);
+    if (Number.isNaN(val)) {
+      val = fallback;
+    }
+    if (min !== undefined && val < min) val = min;
+    if (max !== undefined && val > max) val = max;
+    input.value = String(val);
+    this.configValues.update((cfg) => ({ ...cfg, [key]: val }));
+  }
+
+  onNumberConfigEnter(event: Event): void {
+    (event.target as HTMLInputElement).blur();
+  }
+
   isOptionVisible(opt: GameConfigOption): boolean {
     if (opt.showIf) {
       return opt.showIf(this.configValues());
@@ -964,10 +1030,22 @@ export class NewMatchComponent {
     const playersList = this.players();
     const dealerPlayerName = playersList[this.dealerIndex()];
 
+    // Asegurar que cualquier opción numérica quede dentro de sus límites [min, max]
+    const sanitizedConfig = { ...this.configValues() };
+    for (const opt of game.configOptions) {
+      if (opt.type === 'number') {
+        let val = Number(sanitizedConfig[opt.key]);
+        if (Number.isNaN(val)) val = Number(opt.defaultValue ?? opt.min ?? 0);
+        if (opt.min !== undefined && val < opt.min) val = opt.min;
+        if (opt.max !== undefined && val > opt.max) val = opt.max;
+        sanitizedConfig[opt.key] = val;
+      }
+    }
+
     const match = await this.matchManager.startNewMatch(
       game.metadata.id,
       playersList,
-      this.configValues()
+      sanitizedConfig
     );
 
     // Navigate to live scorer

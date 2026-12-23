@@ -16,6 +16,11 @@ import {
 import { firebaseConfig, isFirebaseConfigured } from '../../../environments/firebase.config';
 import { MatchRecord } from '../models/match.interface';
 import { HitsterConfig, HitsterTimelineCard } from '../../games/hitster/hitster.engine';
+import {
+  ImpostorClueEntry,
+  ImpostorConfig,
+  ImpostorWinnerSide,
+} from '../../games/impostor/impostor.engine';
 
 export interface RemotePlayerInfo {
   id: string;
@@ -24,8 +29,61 @@ export interface RemotePlayerInfo {
   claimedByName?: string | null;
   tokens: number;
   timeline: HitsterTimelineCard[];
+  score?: number;
   isMaster?: boolean;
   isLocalOnly?: boolean;
+}
+
+export type RemoteImpostorPhase = 'lobby' | 'clues' | 'voting' | 'last_chance' | 'round_result';
+
+export interface RemoteImpostorPlayerSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  visibleRole: 'civilian' | 'impostor' | 'unknown';
+  displayWord: string | null;
+  categoryLabel: string;
+  categoryEmoji: string;
+  hintCategory?: string | null;
+  hintLetter?: string | null;
+  isDifferentWordMode: boolean;
+  updatedAt: number;
+}
+
+export interface RemoteImpostorRevealedSummary {
+  winnerSide: ImpostorWinnerSide;
+  reason: string;
+  secretWord: string;
+  infiltrateWord?: string | null;
+  impostorIds: string[];
+  accusedPlayerId: string | null;
+  isTie: boolean;
+  lastChanceGuess?: string | null;
+  lastChanceSuccess?: boolean;
+  voteCounts: Record<string, number>;
+  votes: Record<string, string>;
+  pointsByPlayer: Record<string, number>;
+}
+
+export interface RemoteImpostorState {
+  roundNumber: number;
+  phase: RemoteImpostorPhase;
+  category: string;
+  categoryLabel: string;
+  categoryEmoji: string;
+  turnOrder: string[];
+  currentClueRound: number;
+  maxClueRounds: number;
+  activeCluePlayerId: string | null;
+  clues: ImpostorClueEntry[];
+  votes: Record<string, string>;
+  votedPlayerIds: string[];
+  debateEndsAt: number | null;
+  debateSecondsRemaining: number;
+  accusedPlayerId: string | null;
+  lastChanceGuess?: string | null;
+  lastChanceSubmitted?: boolean;
+  revealedSummary?: RemoteImpostorRevealedSummary | null;
 }
 
 export interface RemoteTurnPublicTrack {
@@ -64,9 +122,10 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig;
+  config: HitsterConfig | ImpostorConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
+  impostorState?: RemoteImpostorState | null;
 }
 
 export interface SecretTurnData {
@@ -721,5 +780,281 @@ export class RemoteRoomService {
         updatedAt: Date.now(),
       })
     );
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "EL IMPOSTOR"
+  // ==============================================================
+
+  /**
+   * MASTER: Crea o actualiza una sala privada para El Impostor.
+   */
+  async createOrUpdateImpostorRoom(
+    roomId: string,
+    match: MatchRecord<ImpostorConfig, any>,
+    playersData: RemotePlayerInfo[],
+    impostorState: RemoteImpostorState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: impostorState.roundNumber,
+      activePlayerId: impostorState.activeCluePlayerId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'impostor',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      impostorState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  /**
+   * MASTER: Cambia el estado de la sala (ej. de 'lobby' a 'playing').
+   */
+  async setRoomStatus(roomId: string, status: 'lobby' | 'playing' | 'ended'): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    await updateDoc(
+      roomRef,
+      sanitizeForFirestore({
+        status,
+        updatedAt: Date.now(),
+      })
+    );
+  }
+
+  /**
+   * MASTER: Actualiza el estado de la ronda de El Impostor.
+   */
+  async updateImpostorState(
+    roomId: string,
+    impostorState: RemoteImpostorState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      impostorState,
+      updatedAt: Date.now(),
+    };
+    if (players) {
+      payload['players'] = players;
+    }
+    if (status) {
+      payload['status'] = status;
+    }
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  /**
+   * MASTER: Escribe el rol/palabra privada de un jugador en su subdocumento seguro.
+   */
+  async writeImpostorPlayerSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteImpostorPlayerSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  /**
+   * CLIENTE: Escucha únicamente su propio rol/palabra secreta en El Impostor.
+   */
+  listenToMyImpostorSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteImpostorPlayerSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          onUpdate(snapshot.data() as RemoteImpostorPlayerSecret);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => {
+        onUpdate(null);
+      }
+    );
+  }
+
+  /**
+   * CLIENTE / MASTER: Envía una pista escrita en el turno correspondiente (avanzando el turno).
+   */
+  async submitImpostorClue(
+    roomId: string,
+    entry: ImpostorClueEntry
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const state = room.impostorState;
+        if (!state || state.phase !== 'clues') {
+          throw new Error('La fase de pistas no está activa.');
+        }
+
+        const nextClues = [...(state.clues || []), entry];
+        const turnOrder = state.turnOrder || [];
+        const currentIdx = turnOrder.indexOf(entry.playerId);
+        let nextClueRound = state.currentClueRound || 1;
+        let nextActiveId: string | null = state.activeCluePlayerId;
+
+        if (currentIdx >= 0 && turnOrder.length > 0) {
+          if (currentIdx + 1 < turnOrder.length) {
+            nextActiveId = turnOrder[currentIdx + 1];
+          } else if (nextClueRound < (state.maxClueRounds || 1)) {
+            nextClueRound += 1;
+            nextActiveId = turnOrder[0];
+          } else {
+            // Se completaron todas las vueltas de pistas
+            nextActiveId = null;
+          }
+        }
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'impostorState.clues': nextClues,
+            'impostorState.currentClueRound': nextClueRound,
+            'impostorState.activeCluePlayerId': nextActiveId,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar la pista' };
+    }
+  }
+
+  /**
+   * CLIENTE / MASTER: Registra un voto secreto durante la fase de votación.
+   */
+  async submitImpostorVote(
+    roomId: string,
+    voterPlayerId: string,
+    targetPlayerId: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const state = room.impostorState;
+        if (!state || state.phase !== 'voting') {
+          throw new Error('La votación no está abierta en este momento.');
+        }
+
+        const votes = { ...(state.votes || {}) };
+        votes[voterPlayerId] = targetPlayerId;
+        const votedPlayerIds = Object.keys(votes);
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'impostorState.votes': votes,
+            'impostorState.votedPlayerIds': votedPlayerIds,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al registrar el voto' };
+    }
+  }
+
+  /**
+   * CLIENTE (Impostor atrapado): Envía su intento de Última Oportunidad para adivinar la palabra secreta.
+   */
+  async submitImpostorLastChanceGuess(
+    roomId: string,
+    guess: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          'impostorState.lastChanceGuess': guess.trim(),
+          'impostorState.lastChanceSubmitted': true,
+          updatedAt: Date.now(),
+        })
+      );
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar el intento' };
+    }
   }
 }
