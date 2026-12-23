@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="100%" height="100%" preserveAspectRatio="xMidYMid meet">
+  <defs>
+    <radialGradient id="mmGlow" cx="68%" cy="32%" r="65%">
+      <stop offset="0%" stop-color="#f97316" stop-opacity="0.34"/>
+      <stop offset="45%" stop-color="#ec4899" stop-opacity="0.18"/>
+      <stop offset="80%" stop-color="#6366f1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0b1326" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="maskOrange" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fb923c"/>
+      <stop offset="100%" stop-color="#f43f5e"/>
+    </linearGradient>
+    <linearGradient id="maskBlue" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="600" height="600" fill="url(#mmGlow)"/>
+
+  <!-- Anillos de escenario / foco teatral -->
+  <g transform="translate(405, 250)" fill="none" stroke-opacity="0.24" stroke-width="2.5">
+    <circle cx="0" cy="0" r="190" stroke="#fb923c" stroke-dasharray="14,10"/>
+    <circle cx="0" cy="0" r="145" stroke="#38bdf8"/>
+  </g>
+
+  <!-- Dos máscaras teatrales (Equipo A vs Equipo B) -->
+  <g transform="translate(345, 270) rotate(-14)">
+    <path d="M -58 -60 Q 0 -82 58 -60 L 52 22 Q 0 88 -52 22 Z" fill="url(#maskBlue)" stroke="#0f172a" stroke-width="4" opacity="0.92"/>
+    <ellipse cx="-22" cy="-16" rx="11" ry="7" fill="#0f172a"/>
+    <ellipse cx="22" cy="-16" rx="11" ry="7" fill="#0f172a"/>
+    <path d="M -24 22 Q 0 4 24 22" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(445, 225) rotate(12)">
+    <path d="M -62 -64 Q 0 -86 62 -64 L 56 24 Q 0 92 -56 24 Z" fill="url(#maskOrange)" stroke="#0f172a" stroke-width="4" opacity="0.95"/>
+    <path d="M -32 -18 Q -22 -30 -12 -18" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+    <path d="M 12 -18 Q 22 -30 32 -18" fill="none" stroke="#0f172a" stroke-width="6" stroke-linecap="round"/>
+    <path d="M -28 14 Q 0 46 28 14 Z" fill="#0f172a"/>
+  </g>
+
+  <!-- Estrellas / aplausos sutiles -->
+  <g fill="#facc15" opacity="0.65">
+    <circle cx="290" cy="120" r="5"/>
+    <circle cx="525" cy="130" r="4"/>
+    <circle cx="520" cy="365" r="6"/>
+  </g>
+</svg>
