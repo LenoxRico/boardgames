@@ -15,6 +15,7 @@ import { TwentyQuestionsRemotePlayerComponent } from './pages/remote-room/twenty
 import { StopRemotePlayerComponent } from './pages/remote-room/stop-remote-player.component';
 import { QuickTriviaRemotePlayerComponent } from './pages/remote-room/quick-trivia-remote-player.component';
 import { CodenamesRemotePlayerComponent } from './pages/remote-room/codenames-remote-player.component';
+import { TabooRemotePlayerComponent } from './pages/remote-room/taboo-remote-player.component';
 
 export const routes: Routes = [
   {
@@ -56,6 +57,10 @@ export const routes: Routes = [
   {
     path: 'match/join',
     component: JoinRoomComponent,
+  },
+  {
+    path: 'match/room/taboo/:roomId',
+    component: TabooRemotePlayerComponent,
   },
   {
     path: 'match/room/codenames/:roomId',

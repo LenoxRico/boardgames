@@ -56,6 +56,48 @@ import {
   CodenamesConfig,
   CodenamesTeam,
 } from '../../games/codenames/codenames.engine';
+import {
+  TabooActionKind,
+  TabooActionLog,
+  TabooConfig,
+  TabooTurnSummary,
+  applyAtomicTabooAction,
+} from '../../games/taboo/taboo.engine';
+
+export type RemoteTabooPhase = 'lobby' | 'handoff' | 'playing' | 'turn_result';
+
+export interface RemoteTabooSpeakerSecret {
+  roundNumber: number;
+  /** Secuencia de la tarjeta activa (`activeCardSeq`) para evitar mostrar tarjetas antiguas */
+  round: number;
+  playerId: string;
+  uid: string;
+  role: 'taboo_speaker';
+  word: string;
+  /** Lista de palabras prohibidas codificada con `encodeForbiddenList` */
+  hint: string;
+  categoryLabel: string;
+  updatedAt: number;
+}
+
+export interface RemoteTabooState {
+  roundNumber: number;
+  phase: RemoteTabooPhase;
+  speakerPlayerId: string;
+  /** Identificador incremental de tarjeta para control de estado atómico (evita doble puntuación) */
+  activeCardSeq: number;
+  usedCardIds: string[];
+  timerEndsAt: number | null;
+  timerSeconds: number;
+  hits: number;
+  skips: number;
+  taboos: number;
+  maxSkipsPerTurn: number;
+  tabooPenalty: boolean;
+  lastAction: TabooActionLog | null;
+  actionHistory: TabooActionLog[];
+  lastTurnSummary: TabooTurnSummary | null;
+}
 
 export type RemoteCodenamesPhase = 'lobby' | 'clue' | 'guessing' | 'round_over';
 
@@ -418,7 +460,7 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | TriviaConfig | CodenamesConfig | TabooConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
@@ -429,6 +471,7 @@ export interface RemoteRoomDoc {
   stopState?: RemoteStopState | null;
   quickTriviaState?: RemoteQuickTriviaState | null;
   codenamesState?: RemoteCodenamesState | null;
+  tabooState?: RemoteTabooState | null;
 }
 
 export interface SecretTurnData {
@@ -2842,6 +2885,196 @@ export class RemoteRoomService {
       });
     } catch {
       // non-fatal
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "PALABRAS PROHIBIDAS" (TABÚ)
+  // ==============================================================
+
+  async createOrUpdateTabooRoom(
+    roomId: string,
+    match: MatchRecord<TabooConfig, any>,
+    playersData: RemotePlayerInfo[],
+    tabooState: RemoteTabooState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: tabooState.roundNumber,
+      activePlayerId: tabooState.speakerPlayerId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'taboo',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      tabooState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateTabooState(
+    roomId: string,
+    tabooState: RemoteTabooState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      tabooState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async writeTabooSpeakerSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteTabooSpeakerSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  listenToMyTabooSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteTabooSpeakerSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteTabooSpeakerSecret;
+          onUpdate(data?.role === 'taboo_speaker' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  /**
+   * Acción atómica (runTransaction) para registrar Acierto, Omitir o Infracción.
+   * Valida `activeCardSeq === expectedCardSeq` para garantizar que jamás ocurra doble puntuación.
+   */
+  async performTabooAction(
+    roomId: string,
+    expectedCardSeq: number,
+    action: TabooActionKind,
+    actorName: string,
+    resolvedWord = ''
+  ): Promise<{ applied: boolean; reason?: string; nextCardSeq?: number }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { applied: false, reason: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      let resultInfo: { applied: boolean; reason?: string; nextCardSeq?: number } = {
+        applied: false,
+      };
+
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.tabooState;
+        if (!st || st.phase !== 'playing') {
+          resultInfo = { applied: false, reason: 'El turno no está activo.' };
+          return;
+        }
+
+        const outcome = applyAtomicTabooAction({
+          activeCardSeq: st.activeCardSeq,
+          expectedCardSeq,
+          action,
+          hits: st.hits || 0,
+          skips: st.skips || 0,
+          taboos: st.taboos || 0,
+          maxSkipsPerTurn: st.maxSkipsPerTurn ?? 0,
+          tabooPenalty: st.tabooPenalty ?? true,
+        });
+
+        if (!outcome.applied) {
+          resultInfo = { applied: false, reason: outcome.reason };
+          return;
+        }
+
+        const logEntry: TabooActionLog = {
+          seq: expectedCardSeq,
+          word: resolvedWord || '',
+          action,
+          byName: actorName,
+        };
+        const actionHistory = [...(st.actionHistory || []), logEntry];
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'tabooState.activeCardSeq': outcome.nextCardSeq,
+            'tabooState.hits': outcome.hits,
+            'tabooState.skips': outcome.skips,
+            'tabooState.taboos': outcome.taboos,
+            'tabooState.lastAction': logEntry,
+            'tabooState.actionHistory': actionHistory,
+            updatedAt: Date.now(),
+          })
+        );
+
+        resultInfo = { applied: true, nextCardSeq: outcome.nextCardSeq };
+      });
+
+      return resultInfo;
+    } catch (err: any) {
+      return { applied: false, reason: err?.message || 'Error al registrar acción' };
     }
   }
 }
