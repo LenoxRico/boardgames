@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="faBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#2e1065"/>
+      <stop offset="100%" stop-color="#3b0764"/>
+    </linearGradient>
+    <radialGradient id="faSpot" cx="72%" cy="52%" r="48%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.34"/>
+      <stop offset="60%" stop-color="#a855f7" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="320" rx="24" fill="url(#faBg)"/>
+  <circle cx="585" cy="160" r="230" fill="url(#faSpot)"/>
+
+  <!-- Lienzo con 4 trazos de colores -->
+  <g transform="translate(590, 160) rotate(5)">
+    <rect x="-138" y="-98" width="276" height="196" rx="16" fill="#0f172a" stroke="#f59e0b" stroke-width="3.5"/>
+    <rect x="-124" y="-84" width="248" height="168" rx="10" fill="#ffffff"/>
+    <path d="M -82 32 C -62 -35, -18 -56, 20 -18" fill="none" stroke="#3b82f6" stroke-width="8" stroke-linecap="round"/>
+    <path d="M 18 -16 C 48 16, 78 -14, 62 -46" fill="none" stroke="#10b981" stroke-width="8" stroke-linecap="round"/>
+    <path d="M -46 46 Q 6 12, 54 44" fill="none" stroke="#f59e0b" stroke-width="8" stroke-linecap="round"/>
+    <path d="M -18 -46 L 42 54" fill="none" stroke="#ef4444" stroke-width="7" stroke-linecap="round" stroke-dasharray="12,8"/>
+    <text x="86" y="-48" font-family="system-ui, sans-serif" font-size="30" font-weight="900" fill="#ef4444">?</text>
+  </g>
+
+  <g transform="translate(52, 118)">
+    <rect x="0" y="-42" width="150" height="26" rx="13" fill="#a855f7" fill-opacity="0.28" stroke="#c084fc" stroke-opacity="0.6"/>
+    <text x="75" y="-25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#e9d5ff" letter-spacing="1">ARTE Y DEDUCCIÓN</text>
+    <text x="0" y="24" font-family="system-ui, sans-serif" font-size="48" font-weight="900" fill="#ffffff">Falso Artista</text>
+    <text x="0" y="58" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">Un trazo continuo por turno en el mismo lienzo.</text>
+    <text x="0" y="82" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">¿Quién está dibujando sin conocer la palabra?</text>
+  </g>
+</svg>

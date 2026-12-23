@@ -46,7 +46,9 @@ import { Unsubscribe } from 'firebase/firestore';
                   ? 'Juega El Impostor desde tu dispositivo conectado al Master'
                   : selectedGameHint() === 'wavelength'
                     ? 'Juega Longitud de Onda en vivo desde tu móvil'
-                    : 'Conéctate desde tu móvil a una sala de Hitster, El Impostor o Longitud de Onda'
+                    : selectedGameHint() === 'fake-artist'
+                      ? 'Dibuja en el lienzo compartido de Falso Artista desde tu móvil'
+                      : 'Conéctate desde tu móvil a una sala de Hitster, El Impostor, Longitud de Onda o Falso Artista'
               }}
             </p>
           </div>
@@ -186,7 +188,7 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength') {
+                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist') {
                       <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
                     } @else {
                       <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
@@ -1101,6 +1103,8 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
       this.router.navigate(['/match/room/impostor', room.roomId]);
     } else if (room.gameId === 'wavelength') {
       this.router.navigate(['/match/room/wavelength', room.roomId]);
+    } else if (room.gameId === 'fake-artist') {
+      this.router.navigate(['/match/room/fake-artist', room.roomId]);
     } else {
       this.router.navigate(['/match/room', room.roomId]);
     }

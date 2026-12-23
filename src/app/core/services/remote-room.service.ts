@@ -26,6 +26,61 @@ import {
   WavelengthSideGuess,
   WavelengthTeamId,
 } from '../../games/wavelength/wavelength.engine';
+import {
+  FakeArtistConfig,
+  FakeArtistStroke,
+  FakeArtistWinnerSide,
+} from '../../games/fake-artist/fake-artist.engine';
+
+export type RemoteFakeArtistPhase = 'lobby' | 'drawing' | 'voting' | 'last_chance' | 'round_result';
+
+export interface RemoteFakeArtistSecret {
+  roundNumber: number;
+  playerId: string;
+  uid: string;
+  role: 'artist' | 'fake_artist';
+  isImpostor: boolean;
+  word: string | null;
+  category: string;
+  categoryLabel: string;
+  updatedAt: number;
+}
+
+export interface RemoteFakeArtistRevealedSummary {
+  winnerSide: FakeArtistWinnerSide;
+  reason: string;
+  secretWord: string;
+  fakeArtistId: string;
+  accusedPlayerId: string | null;
+  isTie: boolean;
+  lastChanceGuess?: string | null;
+  lastChanceSuccess?: boolean;
+  voteCounts: Record<string, number>;
+  votes: Record<string, string>;
+  pointsByPlayer: Record<string, number>;
+}
+
+export interface RemoteFakeArtistState {
+  roundNumber: number;
+  phase: RemoteFakeArtistPhase;
+  category: string;
+  categoryLabel: string;
+  categoryEmoji: string;
+  turnOrder: string[];
+  playerColors: Record<string, string>;
+  currentLap: number;
+  maxLaps: number;
+  activePlayerId: string | null;
+  turnEndsAt: number | null;
+  turnTimerSeconds: number;
+  strokes: FakeArtistStroke[];
+  votes: Record<string, string>;
+  votedPlayerIds: string[];
+  accusedPlayerId: string | null;
+  lastChanceGuess?: string | null;
+  lastChanceSubmitted?: boolean;
+  revealedSummary?: RemoteFakeArtistRevealedSummary | null;
+}
 
 export type RemoteWavelengthPhase =
   | 'lobby'
@@ -178,11 +233,12 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
   wavelengthState?: RemoteWavelengthState | null;
+  fakeArtistState?: RemoteFakeArtistState | null;
 }
 
 export interface SecretTurnData {
@@ -1289,5 +1345,249 @@ export class RemoteRoomService {
         updatedAt: Date.now(),
       })
     );
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "FALSO ARTISTA" (FAKE ARTIST)
+  // ==============================================================
+
+  async createOrUpdateFakeArtistRoom(
+    roomId: string,
+    match: MatchRecord<FakeArtistConfig, any>,
+    playersData: RemotePlayerInfo[],
+    fakeArtistState: RemoteFakeArtistState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: fakeArtistState.roundNumber,
+      activePlayerId: fakeArtistState.activePlayerId || playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'fake-artist',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      fakeArtistState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateFakeArtistState(
+    roomId: string,
+    fakeArtistState: RemoteFakeArtistState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      fakeArtistState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async writeFakeArtistPlayerSecret(
+    roomId: string,
+    targetUid: string,
+    secret: RemoteFakeArtistSecret
+  ): Promise<void> {
+    if (!this.firestore || !targetUid) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', targetUid);
+    await setDoc(secretRef, sanitizeForFirestore(secret));
+  }
+
+  listenToMyFakeArtistSecret(
+    roomId: string,
+    myUid: string,
+    onUpdate: (secret: RemoteFakeArtistSecret | null) => void
+  ): Unsubscribe {
+    if (!this.firestore) {
+      this.initFirebase();
+    }
+    if (!this.firestore) {
+      throw new Error('Firestore no está disponible');
+    }
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const secretRef = doc(this.firestore, 'rooms', cleanRoomId, 'player_secrets', myUid);
+
+    return onSnapshot(
+      secretRef,
+      (snapshot) => {
+        if (snapshot.exists()) {
+          const data = snapshot.data() as RemoteFakeArtistSecret;
+          onUpdate(data?.role === 'artist' || data?.role === 'fake_artist' ? data : null);
+        } else {
+          onUpdate(null);
+        }
+      },
+      () => onUpdate(null)
+    );
+  }
+
+  /**
+   * Añade de forma atómica el trazo continuo del jugador en turno y avanza automáticamente
+   * al siguiente artista (o pasa a votación al terminar las vueltas).
+   */
+  async submitFakeArtistStroke(
+    roomId: string,
+    stroke: FakeArtistStroke
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.fakeArtistState;
+        if (!st || st.phase !== 'drawing') {
+          throw new Error('La fase de dibujo no está activa.');
+        }
+
+        const nextStrokes = [...(st.strokes || []), stroke];
+        const order = st.turnOrder || [];
+        const idx = order.indexOf(stroke.playerId);
+        let nextLap = st.currentLap || 1;
+        let nextActiveId: string | null = st.activePlayerId;
+        let nextPhase: RemoteFakeArtistPhase = 'drawing';
+        let nextTurnEndsAt: number | null = st.turnTimerSeconds > 0
+          ? Date.now() + st.turnTimerSeconds * 1000
+          : null;
+
+        if (idx >= 0 && order.length > 0) {
+          if (idx + 1 < order.length) {
+            nextActiveId = order[idx + 1];
+          } else if (nextLap < (st.maxLaps || 2)) {
+            nextLap += 1;
+            nextActiveId = order[0];
+          } else {
+            nextActiveId = null;
+            nextPhase = 'voting';
+            nextTurnEndsAt = null;
+          }
+        }
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'fakeArtistState.strokes': nextStrokes,
+            'fakeArtistState.currentLap': nextLap,
+            'fakeArtistState.activePlayerId': nextActiveId,
+            'fakeArtistState.phase': nextPhase,
+            'fakeArtistState.turnEndsAt': nextTurnEndsAt,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar trazo' };
+    }
+  }
+
+  async submitFakeArtistVote(
+    roomId: string,
+    voterPlayerId: string,
+    targetPlayerId: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.fakeArtistState;
+        if (!st || st.phase !== 'voting') {
+          throw new Error('La votación no está abierta.');
+        }
+
+        const votes = { ...(st.votes || {}) };
+        votes[voterPlayerId] = targetPlayerId;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'fakeArtistState.votes': votes,
+            'fakeArtistState.votedPlayerIds': Object.keys(votes),
+            updatedAt: Date.now(),
+          })
+        );
+      });
+
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al registrar voto' };
+    }
+  }
+
+  async submitFakeArtistLastChanceGuess(
+    roomId: string,
+    guess: string
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          'fakeArtistState.lastChanceGuess': guess.trim(),
+          'fakeArtistState.lastChanceSubmitted': true,
+          updatedAt: Date.now(),
+        })
+      );
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al enviar intento' };
+    }
   }
 }
