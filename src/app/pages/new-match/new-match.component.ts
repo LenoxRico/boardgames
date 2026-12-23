@@ -41,7 +41,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
           </div>
 
           <!-- Banner de Acceso a Sala Remota si el juego soporta salas -->
-          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions') {
+          @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions' || game.metadata.id === 'stop') {
             <div class="join-room-promo-card">
               <div class="promo-icon-badge">
                 <span class="material-symbols-outlined">cell_tower</span>
@@ -225,21 +225,7 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
 
           <!-- Botón de Inicio de Partida -->
           <div class="actions-footer">
-            <button
-              type="button"
-              class="btn-start-match"
-              [disabled]="!isPlayerCountValid()"
-              (click)="startMatch()"
-            >
-              <span class="material-symbols-outlined">play_circle</span>
-              <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
-            </button>
-
-            @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions') {
-              <div class="actions-separator">
-                <span>- o -</span>
-              </div>
-
+            @if (game.metadata.id === 'stop') {
               <button
                 type="button"
                 class="btn-create-remote-room"
@@ -247,9 +233,39 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
                 (click)="startMatchWithRemoteRoom()"
               >
                 <span class="material-symbols-outlined">cell_tower</span>
-                <span>Crear Sala ({{ players().length }} Jugadores)</span>
+                <span>Crear Sala Privada ({{ players().length }} Jugadores)</span>
                 <span class="btn-beta-tag">BETA</span>
               </button>
+              <p class="room-only-note">
+                🛑 Stop es simultáneo y contrarreloj: requiere que cada jugador se una desde su propio móvil mediante sala privada.
+              </p>
+            } @else {
+              <button
+                type="button"
+                class="btn-start-match"
+                [disabled]="!isPlayerCountValid()"
+                (click)="startMatch()"
+              >
+                <span class="material-symbols-outlined">play_circle</span>
+                <span>Comenzar Partida ({{ players().length }} Jugadores)</span>
+              </button>
+
+              @if (game.metadata.id === 'hitster' || game.metadata.id === 'impostor' || game.metadata.id === 'wavelength' || game.metadata.id === 'fake-artist' || game.metadata.id === 'big-lie' || game.metadata.id === 'twenty-questions') {
+                <div class="actions-separator">
+                  <span>- o -</span>
+                </div>
+
+                <button
+                  type="button"
+                  class="btn-create-remote-room"
+                  [disabled]="!isPlayerCountValid()"
+                  (click)="startMatchWithRemoteRoom()"
+                >
+                  <span class="material-symbols-outlined">cell_tower</span>
+                  <span>Crear Sala ({{ players().length }} Jugadores)</span>
+                  <span class="btn-beta-tag">BETA</span>
+                </button>
+              }
             }
           </div>
         </div>
@@ -782,6 +798,14 @@ import { GameDefinition, GameConfigOption } from '../../core/models/game.interfa
 
     .actions-footer {
       padding-top: var(--space-sm);
+    }
+
+    .room-only-note {
+      margin: 10px 0 0;
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      text-align: center;
+      line-height: 1.4;
     }
 
     .btn-start-match {

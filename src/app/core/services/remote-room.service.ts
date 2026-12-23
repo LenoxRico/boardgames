@@ -41,6 +41,36 @@ import {
   TwentyQConfig,
   TwentyQLogEntry,
 } from '../../games/twenty-questions/twenty-questions.engine';
+import { StopCategoryDef, StopConfig } from '../../games/stop/stop.engine';
+
+export type RemoteStopPhase = 'lobby' | 'playing' | 'review' | 'round_result';
+
+export interface RemoteStopRoundSummary {
+  roundNumber: number;
+  letter: string;
+  stoppedByPlayerId: string | null;
+  stoppedByName: string | null;
+  pointsByPlayer: Record<string, number>;
+}
+
+export interface RemoteStopState {
+  roundNumber: number;
+  phase: RemoteStopPhase;
+  letter: string;
+  usedLetters: string[];
+  categories: StopCategoryDef[];
+  timerEndsAt: number | null;
+  timerSeconds: number;
+  stoppedByPlayerId: string | null;
+  stoppedByName: string | null;
+  answersByPlayer: Record<string, Record<string, string>>;
+  readyPlayerIds: string[];
+  filledCountByPlayer: Record<string, number>;
+  reviewVotes: Record<string, Record<string, Record<string, boolean>>>;
+  activeReviewCategoryIndex: number;
+  pointsByPlayer?: Record<string, number> | null;
+  lastRoundSummary?: RemoteStopRoundSummary | null;
+}
 
 export type RemoteTwentyQPhase = 'lobby' | 'playing' | 'round_result';
 
@@ -309,7 +339,7 @@ export interface RemoteRoomDoc {
   status: 'lobby' | 'playing' | 'ended';
   createdAt: number;
   updatedAt: number;
-  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | any;
+  config: HitsterConfig | ImpostorConfig | WavelengthConfig | FakeArtistConfig | BigLieConfig | TwentyQConfig | StopConfig | any;
   players: RemotePlayerInfo[];
   turn: RemoteTurnState;
   impostorState?: RemoteImpostorState | null;
@@ -317,6 +347,7 @@ export interface RemoteRoomDoc {
   fakeArtistState?: RemoteFakeArtistState | null;
   bigLieState?: RemoteBigLieState | null;
   twentyQState?: RemoteTwentyQState | null;
+  stopState?: RemoteStopState | null;
 }
 
 export interface SecretTurnData {
@@ -2047,6 +2078,279 @@ export class RemoteRoomService {
       return { success: true, remaining: finalRemaining };
     } catch (err: any) {
       return { success: false, message: err?.message || 'Error al registrar respuesta' };
+    }
+  }
+
+  // ==============================================================
+  // MÉTODOS REMOTOS PARA "STOP" (BASTA / TUTTI FRUTTI)
+  // ==============================================================
+
+  async createOrUpdateStopRoom(
+    roomId: string,
+    match: MatchRecord<StopConfig, any>,
+    playersData: RemotePlayerInfo[],
+    stopState: RemoteStopState,
+    status: 'lobby' | 'playing' | 'ended' = 'lobby'
+  ): Promise<void> {
+    const user = await this.ensureAuth();
+    if (!this.firestore) throw new Error('Firestore no está disponible');
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const placeholderTurn: RemoteTurnState = {
+      roundNumber: stopState.roundNumber,
+      activePlayerId: playersData[0]?.id || '',
+      status: 'idle',
+      publicTrackInfo: null,
+      activeGuesserSlot: null,
+      slotChallenges: {},
+    };
+
+    const roomPayload: any = {
+      roomId: cleanRoomId,
+      matchId: match.id,
+      gameId: 'stop',
+      masterUid: user.uid,
+      status: match.status === 'completed' ? 'ended' : status,
+      updatedAt: Date.now(),
+      config: match.config,
+      players: playersData,
+      turn: placeholderTurn,
+      stopState,
+    };
+
+    const existing = await getDoc(roomRef);
+    if (!existing.exists()) {
+      roomPayload.createdAt = Date.now();
+      roomPayload.masterPlayerId = playersData.find((p) => p.isMaster)?.id || null;
+    } else {
+      const existingData = existing.data() as RemoteRoomDoc;
+      roomPayload.masterPlayerId =
+        existingData.masterPlayerId || playersData.find((p) => p.isMaster)?.id || null;
+    }
+
+    await setDoc(roomRef, sanitizeForFirestore(roomPayload), { merge: true });
+  }
+
+  async updateStopState(
+    roomId: string,
+    stopState: RemoteStopState,
+    players?: RemotePlayerInfo[],
+    status?: 'lobby' | 'playing' | 'ended'
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    const payload: Record<string, any> = {
+      stopState,
+      updatedAt: Date.now(),
+    };
+    if (players) payload['players'] = players;
+    if (status) payload['status'] = status;
+
+    await updateDoc(roomRef, sanitizeForFirestore(payload));
+  }
+
+  async updateStopProgress(
+    roomId: string,
+    playerId: string,
+    filledCount: number
+  ): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          [`stopState.filledCountByPlayer.${playerId}`]: filledCount,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // No bloquear la escritura si el snapshot está cambiando
+    }
+  }
+
+  async submitStopAnswers(
+    roomId: string,
+    playerId: string,
+    answers: Record<string, string>,
+    markReady = true
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.stopState;
+        if (!st || (st.phase !== 'playing' && st.phase !== 'review')) {
+          return;
+        }
+
+        const answersByPlayer = { ...(st.answersByPlayer || {}) };
+        answersByPlayer[playerId] = { ...answers };
+
+        const filledCount = Object.values(answers).filter((v) => (v || '').trim().length > 0).length;
+        const filledCountByPlayer = { ...(st.filledCountByPlayer || {}) };
+        filledCountByPlayer[playerId] = filledCount;
+
+        const readySet = new Set(st.readyPlayerIds || []);
+        if (markReady) readySet.add(playerId);
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'stopState.answersByPlayer': answersByPlayer,
+            'stopState.filledCountByPlayer': filledCountByPlayer,
+            'stopState.readyPlayerIds': Array.from(readySet),
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al guardar respuestas' };
+    }
+  }
+
+  async triggerStopRound(
+    roomId: string,
+    playerId: string | null,
+    playerName: string,
+    answers?: Record<string, string>
+  ): Promise<{ success: boolean; alreadyStopped?: boolean; stoppedByName?: string; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      let alreadyStopped = false;
+      let stoppedByName = playerName;
+
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.stopState;
+        if (!st) throw new Error('Estado de Stop no disponible.');
+
+        const answersByPlayer = { ...(st.answersByPlayer || {}) };
+        const filledCountByPlayer = { ...(st.filledCountByPlayer || {}) };
+        const readySet = new Set(st.readyPlayerIds || []);
+
+        if (playerId && answers) {
+          answersByPlayer[playerId] = { ...answers };
+          filledCountByPlayer[playerId] = Object.values(answers).filter(
+            (v) => (v || '').trim().length > 0
+          ).length;
+          readySet.add(playerId);
+        }
+
+        const updates: Record<string, any> = {
+          'stopState.answersByPlayer': answersByPlayer,
+          'stopState.filledCountByPlayer': filledCountByPlayer,
+          'stopState.readyPlayerIds': Array.from(readySet),
+          updatedAt: Date.now(),
+        };
+
+        if (st.phase === 'playing') {
+          updates['stopState.phase'] = 'review';
+          updates['stopState.stoppedByPlayerId'] = playerId || null;
+          updates['stopState.stoppedByName'] = playerName;
+          updates['stopState.timerEndsAt'] = null;
+          updates['stopState.activeReviewCategoryIndex'] = 0;
+        } else {
+          alreadyStopped = true;
+          stoppedByName = st.stoppedByName || playerName;
+        }
+
+        transaction.update(roomRef, sanitizeForFirestore(updates));
+      });
+
+      return { success: true, alreadyStopped, stoppedByName };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al pulsar STOP' };
+    }
+  }
+
+  async submitStopReviewVote(
+    roomId: string,
+    categoryId: string,
+    targetPlayerId: string,
+    voterPlayerId: string,
+    approve: boolean | null
+  ): Promise<{ success: boolean; message?: string }> {
+    await this.ensureAuth();
+    if (!this.firestore) return { success: false, message: 'Firestore no disponible' };
+
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+
+    try {
+      await runTransaction(this.firestore, async (transaction) => {
+        const snap = await transaction.get(roomRef);
+        if (!snap.exists()) throw new Error('Sala no encontrada');
+
+        const room = snap.data() as RemoteRoomDoc;
+        const st = room.stopState;
+        if (!st || st.phase !== 'review') {
+          throw new Error('La fase de revisión no está activa.');
+        }
+
+        const reviewVotes = { ...(st.reviewVotes || {}) };
+        const catVotes = { ...(reviewVotes[categoryId] || {}) };
+        const targetVotes = { ...(catVotes[targetPlayerId] || {}) };
+
+        if (approve === null) {
+          delete targetVotes[voterPlayerId];
+        } else {
+          targetVotes[voterPlayerId] = approve;
+        }
+
+        catVotes[targetPlayerId] = targetVotes;
+        reviewVotes[categoryId] = catVotes;
+
+        transaction.update(
+          roomRef,
+          sanitizeForFirestore({
+            'stopState.reviewVotes': reviewVotes,
+            updatedAt: Date.now(),
+          })
+        );
+      });
+      return { success: true };
+    } catch (err: any) {
+      return { success: false, message: err?.message || 'Error al registrar voto' };
+    }
+  }
+
+  async setStopReviewCategoryIndex(roomId: string, index: number): Promise<void> {
+    if (!this.firestore) return;
+    const cleanRoomId = roomId.toUpperCase().trim();
+    const roomRef = doc(this.firestore, 'rooms', cleanRoomId);
+    try {
+      await updateDoc(
+        roomRef,
+        sanitizeForFirestore({
+          'stopState.activeReviewCategoryIndex': index,
+          updatedAt: Date.now(),
+        })
+      );
+    } catch {
+      // ignore non-critical sync error
     }
   }
 }

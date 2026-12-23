@@ -13,6 +13,7 @@ import { CHARADES_DEFINITION } from '../../games/charades/charades.definition';
 import { MIMIC_DEFINITION } from '../../games/mimic/mimic.definition';
 import { BIG_LIE_DEFINITION } from '../../games/big-lie/big-lie.definition';
 import { TWENTY_QUESTIONS_DEFINITION } from '../../games/twenty-questions/twenty-questions.definition';
+import { STOP_DEFINITION } from '../../games/stop/stop.definition';
 
 @Injectable({
   providedIn: 'root',
@@ -37,6 +38,7 @@ export class GameRegistryService {
     this.register(MIMIC_DEFINITION);
     this.register(BIG_LIE_DEFINITION);
     this.register(TWENTY_QUESTIONS_DEFINITION);
+    this.register(STOP_DEFINITION);
   }
 
   register(definition: GameDefinition): void {

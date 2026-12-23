@@ -52,7 +52,9 @@ import { Unsubscribe } from 'firebase/firestore';
                         ? 'Inventa tu mentira y vota la verdad desde tu móvil'
                         : selectedGameHint() === 'twenty-questions'
                           ? 'Haz preguntas de Sí/No o responde como Guardián en vivo'
-                          : 'Conéctate desde tu móvil a una sala multijugador'
+                          : selectedGameHint() === 'stop'
+                            ? 'Compite contrarreloj en Stop desde tu móvil y pulsa ¡STOP!'
+                            : 'Conéctate desde tu móvil a una sala multijugador'
               }}
             </p>
           </div>
@@ -192,7 +194,7 @@ import { Unsubscribe } from 'firebase/firestore';
 
                   <div class="seat-info">
                     <span class="seat-name">{{ player.name }}</span>
-                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions') {
+                    @if (currentRoom()?.gameId === 'impostor' || currentRoom()?.gameId === 'wavelength' || currentRoom()?.gameId === 'fake-artist' || currentRoom()?.gameId === 'big-lie' || currentRoom()?.gameId === 'twenty-questions' || currentRoom()?.gameId === 'stop') {
                       <span class="seat-tokens">⭐ {{ player.score || 0 }} puntos</span>
                     } @else {
                       <span class="seat-tokens">🪙 {{ player.tokens }} fichas • {{ player.timeline?.length || 0 }} cartas</span>
@@ -1113,6 +1115,8 @@ export class JoinRoomComponent implements OnInit, OnDestroy {
       this.router.navigate(['/match/room/big-lie', room.roomId]);
     } else if (room.gameId === 'twenty-questions') {
       this.router.navigate(['/match/room/twenty-questions', room.roomId]);
+    } else if (room.gameId === 'stop') {
+      this.router.navigate(['/match/room/stop', room.roomId]);
     } else {
       this.router.navigate(['/match/room', room.roomId]);
     }

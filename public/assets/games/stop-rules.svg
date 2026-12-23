@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 320" width="100%" height="100%">
+  <defs>
+    <linearGradient id="stBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#450a0a"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+    <radialGradient id="stSpot" cx="72%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#ef4444" stop-opacity="0.4"/>
+      <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#0f172a" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="800" height="320" rx="24" fill="url(#stBg)"/>
+  <circle cx="585" cy="160" r="230" fill="url(#stSpot)"/>
+
+  <g transform="translate(590, 160) rotate(-5)">
+    <polygon points="-42,-100 42,-100 100,-42 100,42 42,100 -42,100 -100,42 -100,-42" fill="#dc2626" stroke="#ffffff" stroke-width="6"/>
+    <text x="0" y="16" text-anchor="middle" font-family="system-ui, sans-serif" font-size="52" font-weight="900" fill="#ffffff" letter-spacing="3">STOP</text>
+  </g>
+
+  <g transform="translate(52, 118)">
+    <rect x="0" y="-42" width="174" height="26" rx="13" fill="#ef4444" fill-opacity="0.28" stroke="#f87171" stroke-opacity="0.6"/>
+    <text x="87" y="-25" text-anchor="middle" font-family="system-ui, sans-serif" font-size="11" font-weight="800" fill="#fecaca" letter-spacing="1">SOLO SALA REMOTA</text>
+    <text x="0" y="24" font-family="system-ui, sans-serif" font-size="50" font-weight="900" fill="#ffffff">Stop / Basta</text>
+    <text x="0" y="58" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">Escribe rápido todas las categorías con la</text>
+    <text x="0" y="82" font-family="system-ui, sans-serif" font-size="17" font-weight="600" fill="#cbd5e1">letra sorteada y pulsa STOP antes que nadie.</text>
+  </g>
+</svg>
